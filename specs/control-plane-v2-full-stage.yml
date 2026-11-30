@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.21.1-alpha.1795734649944-b8c328b7
+    version: 4.21.1-alpha.1796080390816-4f78b3f8
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -81988,6 +81988,85 @@ components:
                 - secretStoreId
             description: Request body for creating a secret folder.
             title: SecretFolderCreate
+        GlobalSecretGroupType:
+            type: string
+            enum:
+                - stream
+                - edge
+                - search
+            title: GlobalSecretGroupType
+            x-speakeasy-unknown-values: allow
+        DuplicateSecretGroupUsage:
+            type: object
+            properties:
+                groupId:
+                    type: string
+                    description: Identifier of the group or Fleet that references the secret.
+                groupType:
+                    $ref: "#/components/schemas/GlobalSecretGroupType"
+                    description: Product that owns the group or Fleet.
+                referenceCount:
+                    type: integer
+                    description: Number of references to the secret in this group or Fleet.
+            required:
+                - groupId
+                - groupType
+                - referenceCount
+            title: DuplicateSecretGroupUsage
+        DuplicateSecret:
+            type: object
+            properties:
+                folderId:
+                    type: string
+                    description: Identifier of the folder that contains the secret.
+                referencedByGroups:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DuplicateSecretGroupUsage"
+                    description: Groups and Fleets that reference the secret.
+                secretId:
+                    type: string
+                    description: Identifier of the secret within its folder.
+            required:
+                - folderId
+                - referencedByGroups
+                - secretId
+            title: DuplicateSecret
+        DuplicateGroup:
+            type: object
+            properties:
+                groupingId:
+                    type: string
+                    description: Opaque identifier for the group of matching secrets. Valid only within this response.
+                secretType:
+                    type: string
+                    enum:
+                        - credentials
+                        - keypair
+                        - text
+                    description: Secret type shared by all members of the group.
+                    x-speakeasy-unknown-values: allow
+                secrets:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DuplicateSecret"
+                    description: Secrets with the same type and last-known content.
+            required:
+                - groupingId
+                - secretType
+                - secrets
+            title: DuplicateGroup
+        DuplicateDiscoveryResponse:
+            type: object
+            properties:
+                duplicateGroups:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DuplicateGroup"
+                    description: Groups of at least two matching global secrets.
+            required:
+                - duplicateGroups
+            title: DuplicateDiscoveryResponse
         PaginatedSecretFolderWithRuntimeState:
             type: object
             required:
@@ -83994,6 +84073,9 @@ components:
                 searchVersion:
                     $ref: "#/components/schemas/SearchVersion"
                     description: Search execution version for the Cribl Lake Dataset. Search execution v1 uses Event Breakers and Datatypes, and v2 uses path filters. If omitted, default is v1.
+                skipEventTimeFilter:
+                    type: boolean
+                    description: If <code>true</code>, queries on the Lake Dataset use partition boundaries instead of per-event timestamps.
                 tags:
                     type: string
                     description: Comma-separated tags for the Dataset search configuration.
@@ -231399,6 +231481,11 @@ components:
                     anyOf:
                         - $ref: "#/components/schemas/SearchVersion"
                         - type: "null"
+                skipEventTimeFilter:
+                    description: If <code>true</code>, queries on the Lake Dataset use partition boundaries instead of per-event timestamps.
+                    anyOf:
+                        - type: boolean
+                        - type: "null"
                 tags:
                     description: Comma-separated tags for the Dataset search configuration.
                     anyOf:
@@ -253594,6 +253681,23 @@ components:
                         - "*"
                     lake: {}
                     apps: {}
+        SecretFolderDuplicateDiscoveryResponseExamplesDuplicateCredentials:
+            summary: Discover duplicate credentials
+            description: Example response for discovering matching database credentials in two secret folders.
+            value:
+                duplicateGroups:
+                    - groupingId: d7530f10-88c2-42ee-a142-a1605cbb8fd3
+                      secretType: credentials
+                      secrets:
+                        - folderId: payments
+                          secretId: database-login
+                          referencedByGroups:
+                            - groupId: payments-prod
+                              groupType: stream
+                              referenceCount: 2
+                        - folderId: archive
+                          secretId: database-login-copy
+                          referencedByGroups: []
         SecretFolderListResponseExamplesSecretFolderList:
             summary: List all secret folders
             description: Example response for listing all configured secret folders.
@@ -309238,6 +309342,61 @@ paths:
                   schema:
                     type: string
                   description: The <code>id</code> of the source secret folder to clone.
+    /system/secret-folders/discovery/duplicates:
+        get:
+            operationId: getSecretFolder
+            tags:
+                - secretFolders
+            x-speakeasy-group: secrets.folders
+            x-speakeasy-name-override: discoverDuplicates
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+            summary: Discover duplicate global secrets
+            description: Returns all groups of 2+ workspace secrets sharing a type and last-known content, with group reference counts but no values or hashes. Each secret appears at most once, bounding results by the workspace's secret inventory; no pagination or fixed cap. Verify current values still match before changing references.
+            responses:
+                "200":
+                    description: Duplicate groups and their members. Returns an empty array of groups if no duplicates are found.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DuplicateDiscoveryResponse"
+                            examples:
+                                SecretFolderDuplicateDiscoveryResponseExamplesDuplicateCredentials:
+                                    $ref: "#/components/examples/SecretFolderDuplicateDiscoveryResponseExamplesDuplicateCredentials"
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: Workspace admin access is required.
+                "404":
+                    description: Secret promotion is not enabled.
+                "429":
+                    description: The discovery rate limit was exceeded. Retry after the interval specified in the <code>Retry-After</code> header.
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
+                "500":
+                    description: Unable to discover duplicate secrets.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
     /system/secret-folders/{id}/reload:
         post:
             operationId: createSecretFolderReloadById
