@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.22.0-alpha.1796166653598-30f4df95
+    version: 4.22.0-alpha.1796253106279-1fcac99e
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -74017,6 +74017,7 @@ components:
                         - viz-plot.bubble
                         - viz-plot.heatmap
                         - viz-plot.scatter
+                        - viz-table.grid
                     description: Chart type.
                     examples:
                         - viz-chart.line
@@ -74228,6 +74229,7 @@ components:
                 - viz-plot.bubble
                 - viz-plot.heatmap
                 - viz-plot.scatter
+                - viz-table.grid
                 - metrics.throughputMetrics
                 - metrics.flowMatrix
             title: MetricsVisualizationElementType
@@ -75695,6 +75697,7 @@ components:
                 - viz-plot.bubble
                 - viz-plot.heatmap
                 - viz-plot.scatter
+                - viz-table.grid
                 - list.events
                 - list.table
                 - metrics.throughputMetrics
@@ -82055,6 +82058,85 @@ components:
                 - secretStoreId
             description: Request body for creating a secret folder.
             title: SecretFolderCreate
+        GlobalSecretGroupType:
+            type: string
+            enum:
+                - stream
+                - edge
+                - search
+            title: GlobalSecretGroupType
+            x-speakeasy-unknown-values: allow
+        DuplicateSecretGroupUsage:
+            type: object
+            properties:
+                groupId:
+                    type: string
+                    description: Identifier of the group or Fleet that references the secret.
+                groupType:
+                    $ref: "#/components/schemas/GlobalSecretGroupType"
+                    description: Product that owns the group or Fleet.
+                referenceCount:
+                    type: integer
+                    description: Number of references to the secret in this group or Fleet.
+            required:
+                - groupId
+                - groupType
+                - referenceCount
+            title: DuplicateSecretGroupUsage
+        DuplicateSecret:
+            type: object
+            properties:
+                folderId:
+                    type: string
+                    description: Identifier of the folder that contains the secret.
+                referencedByGroups:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DuplicateSecretGroupUsage"
+                    description: Groups and Fleets that reference the secret.
+                secretId:
+                    type: string
+                    description: Identifier of the secret within its folder.
+            required:
+                - folderId
+                - referencedByGroups
+                - secretId
+            title: DuplicateSecret
+        DuplicateGroup:
+            type: object
+            properties:
+                groupingId:
+                    type: string
+                    description: Opaque identifier for the group of matching secrets. Valid only within this response.
+                secretType:
+                    type: string
+                    enum:
+                        - credentials
+                        - keypair
+                        - text
+                    description: Secret type shared by all members of the group.
+                    x-speakeasy-unknown-values: allow
+                secrets:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DuplicateSecret"
+                    description: Secrets with the same type and last-known content.
+            required:
+                - groupingId
+                - secretType
+                - secrets
+            title: DuplicateGroup
+        DuplicateDiscoveryResponse:
+            type: object
+            properties:
+                duplicateGroups:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DuplicateGroup"
+                    description: Groups of at least two matching global secrets.
+            required:
+                - duplicateGroups
+            title: DuplicateDiscoveryResponse
         PaginatedSecretFolderWithRuntimeState:
             type: object
             required:
@@ -84140,6 +84222,9 @@ components:
                 searchVersion:
                     $ref: "#/components/schemas/SearchVersion"
                     description: Search execution version for the Cribl Lake Dataset. Search execution v1 uses Event Breakers and Datatypes, and v2 uses path filters. If omitted, default is v1.
+                skipEventTimeFilter:
+                    type: boolean
+                    description: If <code>true</code>, queries on the Lake Dataset use partition boundaries instead of per-event timestamps.
                 tags:
                     type: string
                     description: Comma-separated tags for the Dataset search configuration.
@@ -84780,26 +84865,6 @@ components:
                 limit:
                     type: integer
                     description: Pagination limit
-        PaginatedNotebookListItem:
-            type: object
-            required:
-                - items
-                - count
-            properties:
-                items:
-                    type: array
-                    description: The pre-limited items in the list of results
-                    items:
-                        $ref: "#/components/schemas/NotebookListItem"
-                count:
-                    type: integer
-                    description: Total number of items available
-                offset:
-                    type: integer
-                    description: Pagination offset
-                limit:
-                    type: integer
-                    description: Pagination limit
         NotebookListItem:
             type: object
             properties:
@@ -84840,6 +84905,26 @@ components:
                 - info
                 - sections
             title: NotebookListItem
+        PaginatedNotebookListItem:
+            type: object
+            required:
+                - items
+                - count
+            properties:
+                items:
+                    type: array
+                    description: The pre-limited items in the list of results
+                    items:
+                        $ref: "#/components/schemas/NotebookListItem"
+                count:
+                    type: integer
+                    description: Total number of items available
+                offset:
+                    type: integer
+                    description: Pagination offset
+                limit:
+                    type: integer
+                    description: Pagination limit
         NotebookActivityResult:
             type: object
             properties:
@@ -88525,6 +88610,9 @@ components:
                         items:
                             $ref: "#/components/schemas/DatasetFavorite"
                         description: Users who marked the Dataset as a favorite, and when.
+                    intelligenceEnabled:
+                        type: boolean
+                        description: If <code>true</code>, Dataset Intelligence is enabled for the Dataset.
                     lastUsed:
                         type: integer
                         description: Timestamp (in Unix time) for when the Dataset was last used in Search (milliseconds). .
@@ -94660,26 +94748,6 @@ components:
                 limit:
                     type: integer
                     description: Pagination limit
-        PaginatedProductGlobalSecretMetadata:
-            type: object
-            required:
-                - items
-                - count
-            properties:
-                items:
-                    type: array
-                    description: The pre-limited items in the list of results
-                    items:
-                        $ref: "#/components/schemas/ProductGlobalSecretMetadata"
-                count:
-                    type: integer
-                    description: Total number of items available
-                offset:
-                    type: integer
-                    description: Pagination offset
-                limit:
-                    type: integer
-                    description: Pagination limit
         ProductGlobalSecretMetadata:
             type: object
             properties:
@@ -94713,6 +94781,75 @@ components:
                 - secretType
             description: Metadata returned to select a product-shared global secret. Sensitive values and backing-store references are omitted.
             title: ProductGlobalSecretMetadata
+        AppDefaultFolderSecretCreateRequest:
+            type: object
+            properties:
+                description:
+                    type: string
+                    description: Brief description of the global secret.
+                id:
+                    type: string
+                    description: Unique identifier for the new global secret within the built-in <code>cribl-apps</code> secret folder, without the folder prefix.
+                    pattern: ^[a-zA-Z0-9_\-]+$
+                plaintextFields:
+                    $ref: "#/components/schemas/GlobalSecretPlaintextFields"
+                    description: "Non-sensitive attributes stored in plaintext: <code>username</code> for a <code>credentials</code> secret, <code>apiKey</code> for a <code>keypair</code> secret."
+                secretValues:
+                    $ref: "#/components/schemas/GlobalSecretValues"
+                    description: Sensitive values for the global secret. Provide <code>value</code> for a <code>text</code> secret, <code>password</code> for a <code>credentials</code> secret, or <code>secretKey</code> for a <code>keypair</code> secret.
+                slot:
+                    type: string
+                    description: Name of the App's secret slot that the global secret is for. The new global secret gets the slot's <code>secretType</code>.
+            required:
+                - id
+                - secretValues
+                - slot
+            description: Request body for <code>POST /apps/{id}/secrets/default-folder/secrets</code>.
+            title: AppDefaultFolderSecretCreateRequest
+        AppDefaultSecretFolder:
+            type: object
+            properties:
+                canCreate:
+                    type: boolean
+                    description: <code>true</code> when the folder is in effect and the caller has permission to create secrets in it for the App.
+                id:
+                    type: string
+                    const: cribl-apps
+                    description: Unique identifier for the built-in Apps secret folder. The supported value is <code>cribl-apps</code>.
+                state:
+                    type: string
+                    enum:
+                        - absent
+                        - hidden
+                        - in-effect
+                    description: <code>in-effect</code> when the built-in folder is available. <code>hidden</code> when a customer secret folder with the same ID replaces it. <code>absent</code> when this deployment does not provide it.
+                    x-speakeasy-unknown-values: allow
+            required:
+                - canCreate
+                - id
+                - state
+            description: Availability of the built-in <code>cribl-apps</code> secret folder and whether the caller can create secrets in it for the App.
+            title: AppDefaultSecretFolder
+        PaginatedProductGlobalSecretMetadata:
+            type: object
+            required:
+                - items
+                - count
+            properties:
+                items:
+                    type: array
+                    description: The pre-limited items in the list of results
+                    items:
+                        $ref: "#/components/schemas/ProductGlobalSecretMetadata"
+                count:
+                    type: integer
+                    description: Total number of items available
+                offset:
+                    type: integer
+                    description: Pagination offset
+                limit:
+                    type: integer
+                    description: Pagination limit
         PaginatedAppSecretSlot:
             type: object
             required:
@@ -104025,6 +104162,21 @@ components:
             required:
                 - value
             title: AiFeatureToggleRequest
+        GuardDeleteRawFindingsResponse:
+            type: object
+            properties:
+                deletedCount:
+                    type: number
+                    description: Total number of raw finding records deleted across the group's Workers.
+                group:
+                    type: string
+                    description: Worker Group name. Omitted when the group has no Workers.
+                success:
+                    type: boolean
+                    description: Always <code>true</code> when present. Omitted when the group has no Workers.
+            required:
+                - deletedCount
+            title: GuardDeleteRawFindingsResponse
         FindingStatus:
             type: string
             enum:
@@ -104262,6 +104414,40 @@ components:
                 - jobId
                 - pipeline
             title: ApplyGuardRecommendationRequest
+        GuardIgnoreRuleResponse:
+            type: object
+            properties:
+                detected_datatype:
+                    type: string
+                    description: The datatype the ignore rule suppresses.
+                group:
+                    type: string
+                    description: Worker Group the ignore rule belongs to.
+                message:
+                    type: string
+                    description: Human-readable confirmation message.
+                pipeline:
+                    type: string
+                    description: The pipeline the ignore rule applies to; <code>*</code> matches all pipelines.
+                success:
+                    type: boolean
+                    description: Whether the ignore rule was created successfully.
+            required:
+                - detected_datatype
+                - group
+                - message
+                - pipeline
+                - success
+            title: GuardIgnoreRuleResponse
+        GuardMitigationJobStartResponse:
+            type: object
+            properties:
+                jobId:
+                    type: string
+                    description: Identifier of the started mitigation job, used to poll for status.
+            required:
+                - jobId
+            title: GuardMitigationJobStartResponse
         Consent:
             type: object
             properties:
@@ -104279,17 +104465,6 @@ components:
                 - id
                 - initialized
             title: Consent
-        ConsentListResponse:
-            type: object
-            properties:
-                items:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/Consent"
-                    description: Consent records; typically a single element with current state.
-            required:
-                - items
-            title: ConsentListResponse
         AiConsentUpdateRequest:
             type: object
             properties:
@@ -236976,6 +237151,11 @@ components:
                     anyOf:
                         - $ref: "#/components/schemas/SearchVersion"
                         - type: "null"
+                skipEventTimeFilter:
+                    description: If <code>true</code>, queries on the Lake Dataset use partition boundaries instead of per-event timestamps.
+                    anyOf:
+                        - type: boolean
+                        - type: "null"
                 tags:
                     description: Comma-separated tags for the Dataset search configuration.
                     anyOf:
@@ -245198,6 +245378,7 @@ components:
                 - geoMap
                 - graph
                 - plot
+                - table
             x-speakeasy-unknown-values: allow
         FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems:
             type: string
@@ -255835,6 +256016,53 @@ components:
                                     type: number
                                     format: "{0,}"
                                     kind: number
+        CreateDashboardExamplesTableDashboard:
+            summary: Create a Dashboard with a registry grid table
+            description: Example request body with a grid table panel.
+            value:
+                id: search_source_breakdown
+                name: Search Source Breakdown
+                elements:
+                    - id: events_by_source
+                      type: viz-table.grid
+                      variant: chart
+                      title: Events by source
+                      layout:
+                        x: 0
+                        y: 0
+                        w: 12
+                        h: 6
+                      search:
+                        type: inline
+                        query: dataset="cribl_search_sample" | summarize count() by source
+                        earliest: -24h
+                        latest: now
+                      config:
+                        visualization:
+                            version: V1
+                            family: table
+                            table: grid
+                            fieldsConfig:
+                                fields:
+                                    - name: source
+                                      type: string
+                                    - name: count_
+                                      type: number
+                            tableConfig:
+                                columns:
+                                    - field: source
+                                      displayConfig:
+                                        alignment: left
+                                    - field: count_
+                                      displayConfig:
+                                        alignment: right
+                            displayConfig:
+                                showColumnTotals: false
+                                showRowNumbers: true
+                                wrapColumnValues: false
+                            tooltipConfig:
+                                additionalFields: []
+                                hidden: false
         DashboardResponseExampleDashboard2:
             summary: Dashboard with one Chart
             description: Example response for a Dashboard with a single line-chart element.
@@ -259409,6 +259637,23 @@ components:
                         - "*"
                     lake: {}
                     apps: {}
+        SecretFolderDuplicateDiscoveryResponseExamplesDuplicateCredentials:
+            summary: Discover duplicate credentials
+            description: Example response for discovering matching database credentials in two secret folders.
+            value:
+                duplicateGroups:
+                    - groupingId: d7530f10-88c2-42ee-a142-a1605cbb8fd3
+                      secretType: credentials
+                      secrets:
+                        - folderId: payments
+                          secretId: database-login
+                          referencedByGroups:
+                            - groupId: payments-prod
+                              groupType: stream
+                              referenceCount: 2
+                        - folderId: archive
+                          secretId: database-login-copy
+                          referencedByGroups: []
         SecretFolderListResponseExamplesSecretFolderList:
             summary: List all secret folders
             description: Example response for listing all configured secret folders.
@@ -263362,6 +263607,49 @@ components:
                       gid: default
                       type: datasets
                       policy: r
+        AppCreateDefaultFolderSecretResponseExamplesV2CreatedSecret:
+            summary: Create a global secret for an App in the built-in folder
+            description: Example response for creating a text secret in the built-in Apps secret folder.
+            value:
+                id: cribl-apps/my-app-openai-token
+                folderId: cribl-apps
+                secretId: my-app-openai-token
+                secretType: text
+                description: OpenAI API token for my-app
+                readOnly: true
+        AppCreateDefaultFolderSecretExamplesTextSecret:
+            summary: Create a text secret for an App slot
+            description: Example request body for creating an API token for an App slot that sends a bearer token.
+            value:
+                slot: openai_token
+                id: my-app-openai-token
+                secretValues:
+                    value: sk-example-not-a-real-token
+                description: OpenAI API token for my-app
+        AppCreateDefaultFolderSecretExamplesCredentialsSecret:
+            summary: Create a credentials secret for an App slot
+            description: Example request body for creating service-account credentials for an App slot that uses Basic authentication.
+            value:
+                slot: jira_creds
+                id: my-app-jira-service-account
+                plaintextFields:
+                    username: svc-jira
+                secretValues:
+                    password: example-password
+        AppGetDefaultSecretFolderExamplesV2Available:
+            summary: Get the built-in secret folder when it is available
+            description: Example response for getting the built-in Apps secret folder when it is in effect and the caller can create secrets in it.
+            value:
+                id: cribl-apps
+                state: in-effect
+                canCreate: true
+        AppGetDefaultSecretFolderExamplesV2Hidden:
+            summary: Get the built-in secret folder when a customer folder hides it
+            description: Example response for getting the built-in Apps secret folder when a customer secret folder named <code>cribl-apps</code> replaces the built-in folder.
+            value:
+                id: cribl-apps
+                state: hidden
+                canCreate: false
         AppListSecretCandidatesExamplesV2SecretCandidates:
             summary: List the global secrets an App can be mapped to
             description: Example response for listing the first page of global secrets shared with Apps with default pagination.
@@ -266347,14 +266635,6 @@ components:
                 eventClass: click
                 eventType: clickSwitchToCriblAIProvider
                 conversationId: copilot-session-abc123
-        DeleteAiCustomProviderResponseExamplesDeleted:
-            summary: Delete the custom AI Provider
-            description: Example response for deleting the custom AI Provider configuration.
-            value: {}
-        DeleteMCPServerResponseExamplesDeleted:
-            summary: Delete an MCP server
-            description: Example response for deleting an MCP external context server.
-            value: {}
         MCPServerResponseExamplesEnabledServer:
             summary: Enable an MCP server
             description: Example response for enabling or disabling an MCP external context server.
@@ -266706,6 +266986,18 @@ components:
             description: Example request body for enabling a single AI feature. Use the <code>feature</code> path parameter to specify the feature to enable. Requires explicit consent to use AI features for the deployment (see <code>POST /ai/consent</code>).
             value:
                 value: true
+        DeleteRawFindingsResponseExamplesDeleted:
+            summary: Delete raw Guard findings
+            description: Example response for purging raw finding samples from every Worker in a group.
+            value:
+                success: true
+                deletedCount: 128
+                group: default
+        DeleteRawFindingsResponseExamplesNoWorkers:
+            summary: Purge findings from an empty Worker Group
+            description: Example response for purging findings from a group with no Workers.
+            value:
+                deletedCount: 0
         DetectionAggregationExamplesGuardFindings:
             summary: Guard detection findings
             description: Example response showing aggregated Guard findings grouped by datatype and pipeline.
@@ -266788,22 +267080,34 @@ components:
                 actionKeys:
                     - pii_email
                 jobId: job-1
-        GetAiConsentResponseExamplesAccepted:
+        GuardIgnoreRuleResponseExamplesCreated:
+            summary: Ignore a Guard finding
+            description: Example response for creating an ignore rule for a datatype and pipeline combination.
+            value:
+                success: true
+                message: Ignore rule created
+                detected_datatype: EMAIL
+                pipeline: pipe-a
+                group: default
+        GuardMitigationJobStartResponseExamplesAccepted:
+            summary: Start a Guard mitigation job
+            description: Example response for accepting an asynchronous mitigation job. Poll the status endpoint with the returned jobId.
+            value:
+                jobId: 7f3c0b2e-1a4d-4c9b-8f2a-2d1e5b6c7a90
+        GetAiConsentResponseExamplesV2Accepted:
             summary: Get consent status when accepted
             description: Example response for getting the AI consent setting when consent has been granted.
             value:
-                items:
-                    - id: deployment-guid-abc123
-                      accepted: true
-                      initialized: false
-        UpdateAiConsentResponseExamplesUpdated:
+                id: deployment-guid-abc123
+                accepted: true
+                initialized: false
+        UpdateAiConsentResponseExamplesV2Updated:
             summary: Update consent setting
             description: Example response for updating the AI consent setting.
             value:
-                items:
-                    - id: deployment-guid-abc123
-                      accepted: true
-                      initialized: false
+                id: deployment-guid-abc123
+                accepted: true
+                initialized: false
         UpdateAiConsentExamplesAcceptAi:
             summary: Consent to use AI features
             description: Example request body for explicitly consenting to use AI features for the deployment.
@@ -267475,6 +267779,10 @@ components:
                 availableFields: []
                 partial: false
                 connections: []
+        CloudAccountIndexCsvResponseExamplesOneAccount:
+            summary: Export a connected AWS account
+            description: Example response for exporting an organization member as a CSV download.
+            value: "\uFEFF\x63\x6F\x6E\x6E\x65\x63\x74\x69\x6F\x6E\x49\x64\x2C\x6F\x72\x67\x61\x6E\x69\x7A\x61\x74\x69\x6F\x6E\x49\x64\x2C\x61\x63\x63\x6F\x75\x6E\x74\x49\x64\x2C\x61\x63\x63\x6F\x75\x6E\x74\x4E\x61\x6D\x65\x2C\x6F\x75\x50\x61\x74\x68\x2C\x6F\x75\x4E\x61\x6D\x65\x2C\x6D\x65\x6D\x62\x65\x72\x73\x68\x69\x70\x53\x74\x61\x74\x65\x2C\x69\x6E\x53\x63\x6F\x70\x65\x2C\x74\x72\x75\x73\x74\x53\x74\x61\x74\x65\x2C\x64\x69\x73\x63\x6F\x76\x65\x72\x79\x53\x74\x61\x74\x65\x2C\x64\x69\x73\x63\x6F\x76\x65\x72\x65\x64\x53\x6F\x75\x72\x63\x65\x43\x6F\x75\x6E\x74\x2C\x63\x6F\x6C\x6C\x65\x63\x74\x65\x64\x53\x6F\x75\x72\x63\x65\x43\x6F\x75\x6E\x74\r\n\x37\x35\x62\x34\x34\x66\x65\x63\x2D\x37\x61\x34\x32\x2D\x34\x63\x33\x65\x2D\x38\x64\x63\x62\x2D\x35\x32\x33\x34\x31\x39\x64\x34\x35\x36\x63\x63\x2C\x31\x32\x33\x34\x35\x36\x37\x38\x39\x30\x31\x32\x2C\x32\x33\x34\x35\x36\x37\x38\x39\x30\x31\x32\x33\x2C\x50\x72\x6F\x64\x75\x63\x74\x69\x6F\x6E\x2C\x72\x2D\x61\x62\x63\x64\x31\x32\x2F\x6F\x75\x2D\x61\x62\x63\x64\x31\x32\x2D\x31\x32\x33\x34\x35\x36\x37\x38\x2C\x50\x72\x6F\x64\x75\x63\x74\x69\x6F\x6E\x2C\x61\x63\x74\x69\x76\x65\x2C\x74\x72\x75\x65\x2C\x63\x6F\x6E\x6E\x65\x63\x74\x65\x64\x2C\x73\x75\x63\x63\x65\x65\x64\x65\x64\x2C\x32\x2C\x31\r\n"
         CloudAccountGroupingsResponseExamplesBuiltInGroupings:
             summary: List built-in account groupings
             description: Example response for listing the organization and first-level OU groupings in a Workspace.
@@ -299838,14 +300146,16 @@ paths:
                 - node
                 - single
             summary: Delete an SDS ruleset
-            description: Remove the ruleset from every rule that references it. If a rule ends up with no rulesets it will be deleted. Cribl rulesets cannot be deleted.
+            description: Remove the ruleset from every rule that references it. If a rule ends up with no rulesets it will be deleted. A ruleset that contains Cribl library rules cannot be deleted.
             responses:
-                "200":
-                    description: The deleted SensitiveDataRuleset object.
+                "204":
+                    description: No Content
+                "400":
+                    description: The ruleset contains Cribl library rules, which cannot be modified.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/SensitiveDataRuleset"
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -300993,6 +301303,8 @@ paths:
                                 $ref: "#/components/examples/CreateDashboardExamplesSimpleDashboard"
                             CreateDashboardExamplesCounterDashboard:
                                 $ref: "#/components/examples/CreateDashboardExamplesCounterDashboard"
+                            CreateDashboardExamplesTableDashboard:
+                                $ref: "#/components/examples/CreateDashboardExamplesTableDashboard"
     /search/dashboards/{id}:
         get:
             operationId: getSearchDashboardsById
@@ -301744,6 +302056,8 @@ paths:
                                 $ref: "#/components/examples/CreateDashboardExamplesSimpleDashboard"
                             CreateDashboardExamplesCounterDashboard:
                                 $ref: "#/components/examples/CreateDashboardExamplesCounterDashboard"
+                            CreateDashboardExamplesTableDashboard:
+                                $ref: "#/components/examples/CreateDashboardExamplesTableDashboard"
             x-speakeasy-group: packs.dashboards
             parameters:
                 - name: pack
@@ -318608,6 +318922,61 @@ paths:
                   schema:
                     type: string
                   description: The <code>id</code> of the source secret folder to clone.
+    /system/secret-folders/discovery/duplicates:
+        get:
+            operationId: getSecretFolder
+            tags:
+                - secretFolders
+            x-speakeasy-group: secrets.folders
+            x-speakeasy-name-override: discoverDuplicates
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+            summary: Discover duplicate global secrets
+            description: Returns all groups of 2+ workspace secrets sharing a type and last-known content, with group reference counts but no values or hashes. Each secret appears at most once, bounding results by the workspace's secret inventory; no pagination or fixed cap. Verify current values still match before changing references.
+            responses:
+                "200":
+                    description: Duplicate groups and their members. Returns an empty array of groups if no duplicates are found.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/DuplicateDiscoveryResponse"
+                            examples:
+                                SecretFolderDuplicateDiscoveryResponseExamplesDuplicateCredentials:
+                                    $ref: "#/components/examples/SecretFolderDuplicateDiscoveryResponseExamplesDuplicateCredentials"
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: Workspace admin access is required.
+                "404":
+                    description: Secret promotion is not enabled.
+                "429":
+                    description: The discovery rate limit was exceeded. Retry after the interval specified in the <code>Retry-After</code> header.
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
+                "500":
+                    description: Unable to discover duplicate secrets.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
     /system/secret-folders/{id}/reload:
         post:
             operationId: createSecretFolderReloadById
@@ -320197,6 +320566,12 @@ paths:
                             description: The canonical URL of the newly created resource.
                             schema:
                                 type: string
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug or request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320216,6 +320591,12 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "409":
+                    description: Request conflicts with current resource state — a session with this id already exists (400 when the <code>feature-rest-crud-error-status</code> flag is disabled)
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -320261,11 +320642,11 @@ paths:
                                 ListAiSessionsResponseExamplesSessions:
                                     $ref: "#/components/examples/ListAiSessionsResponseExamplesSessions"
                 "400":
-                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    description: Failed validation or malformed input — invalid agent slug or pagination parameters
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320338,6 +320719,12 @@ paths:
             responses:
                 "204":
                     description: No Content
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug or session id
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320359,6 +320746,10 @@ paths:
                                 type: string
                 "404":
                     description: The requested resource does not exist — Session not found or caller is not the owner
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -320399,6 +320790,12 @@ paths:
                             examples:
                                 GetAiSessionResponseExamplesRetrieved:
                                     $ref: "#/components/examples/GetAiSessionResponseExamplesRetrieved"
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug or session id
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320420,6 +320817,10 @@ paths:
                                 type: string
                 "404":
                     description: The requested resource does not exist — Session not found or caller is not the owner
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -320460,6 +320861,12 @@ paths:
                             examples:
                                 UpdateAiSessionResponseExamplesUpdated:
                                     $ref: "#/components/examples/UpdateAiSessionResponseExamplesUpdated"
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug, session id, or request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320480,7 +320887,11 @@ paths:
                             schema:
                                 type: string
                 "404":
-                    description: The requested resource does not exist — Session not found or caller is not the owner
+                    description: The requested resource does not exist — the caller may not modify this existing session (masked as not found). v1 PATCH upserts an absent session; v2 also returns 404 for an absent session
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -320532,6 +320943,12 @@ paths:
                             examples:
                                 UpdateSessionSharesResponseExamplesSharesUpdated:
                                     $ref: "#/components/examples/UpdateSessionSharesResponseExamplesSharesUpdated"
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug, session id, or request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320551,6 +320968,18 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "404":
+                    description: The requested resource does not exist — session not found or caller is not the owner
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "409":
+                    description: Request conflicts with current resource state — the session was modified concurrently (<code>version</code> mismatch)
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -322800,22 +323229,22 @@ paths:
                                 $ref: "#/components/examples/CreateNotebookExamplesSimpleNotebook"
     /search/notebooks/{id}:
         get:
-            operationId: getSearchNotebooksById
-            tags:
-                - notebooks
             x-cribl-internal: false
             x-cribl-availability: both
             x-cribl-api-context:
                 - searchGroup
+            x-speakeasy-name-override: get
+            tags:
+                - notebooks
             summary: Get a Notebook
             description: Get the specified Notebook.
             responses:
                 "200":
-                    description: The requested Notebook object.
+                    description: The requested NotebookListItem object.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Notebook"
+                                $ref: "#/components/schemas/NotebookListItem"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -322847,6 +323276,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+            operationId: getNotebookById
             parameters:
                 - name: id
                   in: path
@@ -322854,6 +323284,12 @@ paths:
                   schema:
                     type: string
                   description: The <code>id</code> of the Notebook to get.
+                - name: favorites
+                  in: query
+                  required: false
+                  schema:
+                    type: boolean
+                  description: If <code>true</code>, the Notebook includes <code>favoriteCount</code>, the number of users who favorited it, and <code>isFavorited</code>, whether the requesting user favorited it.
         patch:
             operationId: updateSearchNotebooksById
             tags:
@@ -324871,6 +325307,12 @@ paths:
                   schema:
                     type: boolean
                   description: If <code>true</code>, include virtual table definitions as additional Dataset entries.
+                - name: datasetIntelligence
+                  in: query
+                  required: false
+                  schema:
+                    type: boolean
+                  description: If <code>true</code>, include whether Dataset Intelligence is enabled for each Dataset.
             x-speakeasy-pagination:
                 type: offsetLimit
                 inputs:
@@ -333788,6 +334230,140 @@ paths:
                       type: limit
                 outputs:
                     results: $.items
+    /apps/{id}/secrets/default-folder/secrets:
+        post:
+            operationId: createAppsSecretsDefaultFolderSecretsById
+            tags:
+                - apps
+            x-speakeasy-group: apps.secrets
+            x-speakeasy-name-override: createInDefaultFolder
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+            summary: Create a global secret for an App in the built-in secret folder
+            description: "Create a Cribl-managed global secret for one of the specified App's secret slots in the built-in <code>cribl-apps</code> secret folder, which is shared with every App. Creating the secret does not map it to the slot: to map it, replace the App's secret mappings. An existing secret is never overwritten. The first secret created in the built-in folder prevents enabling GitOps for the workspace while the folder has secrets. The response includes metadata only, never secret values."
+            responses:
+                "201":
+                    description: The created global secret's metadata. The <code>Location</code> header is the global secret's URL.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ProductGlobalSecretMetadata"
+                            examples:
+                                AppCreateDefaultFolderSecretResponseExamplesV2CreatedSecret:
+                                    $ref: "#/components/examples/AppCreateDefaultFolderSecretResponseExamplesV2CreatedSecret"
+                    headers:
+                        Location:
+                            required: true
+                            description: The canonical URL of the newly created resource.
+                            schema:
+                                type: string
+                "400":
+                    description: "Invalid request: an unknown slot, an invalid secret ID, or secret values that don't match the slot's secret type."
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: The caller lacks permission to get the App, replace its secret mappings, or create global secrets in the built-in folder for it, or the App is a platform App.
+                "404":
+                    description: The App is not installed.
+                "409":
+                    description: The secret was not created. <code>details.type</code> is <code>duplicate_secret_id</code> when a global secret with the ID exists in the built-in folder (<code>details.gsmId</code> identifies it), or <code>apps_default_folder_not_in_effect</code> when the built-in folder is <code>hidden</code> or <code>absent</code> (<code>details.state</code>).
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "503":
+                    description: Global Secrets Manager is not available for Apps.
+            requestBody:
+                description: AppDefaultFolderSecretCreateRequest object.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/AppDefaultFolderSecretCreateRequest"
+                        examples:
+                            AppCreateDefaultFolderSecretExamplesTextSecret:
+                                $ref: "#/components/examples/AppCreateDefaultFolderSecretExamplesTextSecret"
+                            AppCreateDefaultFolderSecretExamplesCredentialsSecret:
+                                $ref: "#/components/examples/AppCreateDefaultFolderSecretExamplesCredentialsSecret"
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the App to create the global secret for.
+    /apps/{id}/secrets/default-folder:
+        get:
+            operationId: getAppsSecretsDefaultFolderById
+            tags:
+                - apps
+            x-speakeasy-group: apps.secrets
+            x-speakeasy-name-override: getDefaultFolder
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+            summary: Get the built-in secret folder for an App
+            description: Get the availability of the built-in <code>cribl-apps</code> secret folder that is shared with every App, and whether the caller can create global secrets in it for the specified App. The response is the same when the folder has no secrets. The response never includes secrets or secret values.
+            responses:
+                "200":
+                    description: The built-in secret folder's availability and the caller's create capability.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AppDefaultSecretFolder"
+                            examples:
+                                AppGetDefaultSecretFolderExamplesV2Available:
+                                    $ref: "#/components/examples/AppGetDefaultSecretFolderExamplesV2Available"
+                                AppGetDefaultSecretFolderExamplesV2Hidden:
+                                    $ref: "#/components/examples/AppGetDefaultSecretFolderExamplesV2Hidden"
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: The caller lacks permission to get the App or replace its secret mappings, or the App is a platform App.
+                "404":
+                    description: The App is not installed.
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "503":
+                    description: Global Secrets Manager is not available for Apps.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the App to get the built-in secret folder for.
     /apps/{id}/secrets/candidates:
         get:
             operationId: getAppsSecretsCandidatesById
@@ -347290,6 +347866,12 @@ paths:
                             examples:
                                 CreateDatasetIntelligenceResponseExamplesProcessing:
                                     $ref: "#/components/examples/CreateDatasetIntelligenceResponseExamplesProcessing"
+                    headers:
+                        Location:
+                            required: true
+                            description: The canonical URL of the newly created resource.
+                            schema:
+                                type: string
                 "400":
                     description: Failed validation or malformed input — Invalid dataset ID
                 "401":
@@ -347551,15 +348133,8 @@ paths:
             summary: Delete the custom AI Provider
             description: Delete the current custom AI Provider.
             responses:
-                "200":
-                    description: Provider deleted
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/EmptyObject"
-                            examples:
-                                DeleteAiCustomProviderResponseExamplesDeleted:
-                                    $ref: "#/components/examples/DeleteAiCustomProviderResponseExamplesDeleted"
+                "204":
+                    description: Provider deleted, or no custom Provider was set
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -347706,15 +348281,8 @@ paths:
             summary: Delete an MCP external context server
             description: Delete the specified MCP server.
             responses:
-                "200":
-                    description: MCP server deleted
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/EmptyObject"
-                            examples:
-                                DeleteMCPServerResponseExamplesDeleted:
-                                    $ref: "#/components/examples/DeleteMCPServerResponseExamplesDeleted"
+                "204":
+                    description: MCP server deleted, or it was already absent
                 "400":
                     description: Failed validation or malformed input — Error deleting the server
                 "401":
@@ -347736,8 +348304,6 @@ paths:
                         text/plain:
                             schema:
                                 type: string
-                "404":
-                    description: The requested resource does not exist — MCP server not found
                 "500":
                     description: Unexpected server error.
                     content:
@@ -348391,6 +348957,12 @@ paths:
                             examples:
                                 PostMCPServersResponseExamplesCreated:
                                     $ref: "#/components/examples/PostMCPServersResponseExamplesCreated"
+                    headers:
+                        Location:
+                            required: true
+                            description: The canonical URL of the newly created resource.
+                            schema:
+                                type: string
                 "400":
                     description: Failed validation or malformed input — Invalid server configuration
                 "401":
@@ -348592,6 +349164,8 @@ paths:
                                     $ref: "#/components/examples/SetAiModeResponseExamplesUnrestricted"
                                 SetAiModeResponseExamplesByom:
                                     $ref: "#/components/examples/SetAiModeResponseExamplesByom"
+                "400":
+                    description: Failed validation or malformed input — <code>mode</code> must be <code>unrestricted</code> or <code>byom</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -348606,11 +349180,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — the deployment AI mode is locked and managed by Cribl
                 "500":
                     description: Unexpected server error.
                     content:
@@ -348653,6 +349223,8 @@ paths:
                                     $ref: "#/components/examples/SetAiModeLockResponseExamplesLocked"
                                 SetAiModeLockResponseExamplesUnlocked:
                                     $ref: "#/components/examples/SetAiModeLockResponseExamplesUnlocked"
+                "400":
+                    description: Failed validation or malformed input — request body must include a boolean <code>locked</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -348667,11 +349239,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — on SaaS, locking the AI deployment mode requires Cribl support
                 "500":
                     description: Unexpected server error.
                     content:
@@ -348811,8 +349379,10 @@ paths:
             summary: Remove a Guard ignore rule
             description: Remove an ignore rule so future detections for the datatype and pipeline are ingested again.
             responses:
-                "200":
-                    description: Confirmation that the ignore rule was removed successfully.
+                "204":
+                    description: Ignore rule removed, or it was already absent
+                "400":
+                    description: Failed validation or malformed input — query must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -348827,11 +349397,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -348871,6 +349437,8 @@ paths:
             responses:
                 "200":
                     description: List of ignore rules with datatype, pipeline, group, and timestamp information.
+                "400":
+                    description: Failed validation or malformed input — invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -348885,11 +349453,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -348915,8 +349479,17 @@ paths:
             summary: Ignore a Guard finding
             description: Mark a datatype and pipeline combination as ignored so future detections are suppressed. Supports wildcard pipeline='*' to ignore all pipelines for a datatype.
             responses:
-                "200":
+                "201":
                     description: Confirmation that the ignore rule was created successfully.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/GuardIgnoreRuleResponse"
+                            examples:
+                                GuardIgnoreRuleResponseExamplesCreated:
+                                    $ref: "#/components/examples/GuardIgnoreRuleResponseExamplesCreated"
+                "400":
+                    description: Failed validation or malformed input — request body must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -348931,11 +349504,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -348953,10 +349522,21 @@ paths:
                 - leader
                 - single
             summary: Delete raw Guard findings
-            description: Delete raw finding event samples from all Workers in a group.
+            description: Delete raw finding event samples from all Workers in a group. This is a bulk purge rather than a resource delete, so every API version returns 200 with the number of deleted records instead of an empty 204. In v1, a Worker that fails to delete is logged and counts as zero; in v2, it returns 502.
             responses:
                 "200":
                     description: Confirmation that raw findings were deleted, including the total count of deleted records across all workers.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/GuardDeleteRawFindingsResponse"
+                            examples:
+                                DeleteRawFindingsResponseExamplesDeleted:
+                                    $ref: "#/components/examples/DeleteRawFindingsResponseExamplesDeleted"
+                                DeleteRawFindingsResponseExamplesNoWorkers:
+                                    $ref: "#/components/examples/DeleteRawFindingsResponseExamplesNoWorkers"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>group</code>, <code>earliest</code>, <code>pipeline</code>, or <code>entityType</code>, or invalid <code>latest</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -348971,17 +349551,19 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+                "502":
+                    description: One or more Workers failed to delete raw findings. Records on the other Workers may already be deleted; retrying is safe.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
             parameters:
                 - name: group
                   in: query
@@ -349027,6 +349609,8 @@ paths:
             responses:
                 "200":
                     description: List of raw finding event samples from Worker nodes.
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>group</code>, <code>earliest</code>, <code>pipeline</code>, or <code>entityType</code>, or invalid <code>latest</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349041,11 +349625,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349105,6 +349685,8 @@ paths:
                             examples:
                                 DetectionAggregationExamplesGuardFindings:
                                     $ref: "#/components/examples/DetectionAggregationExamplesGuardFindings"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>earliest</code>, or invalid <code>group</code> or <code>status</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349119,11 +349701,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349187,11 +349765,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "404":
                     description: Job not found
                 "500":
@@ -349229,6 +349803,8 @@ paths:
                             examples:
                                 GuardRecommendationExamplesGuardRecommendations:
                                     $ref: "#/components/examples/GuardRecommendationExamplesGuardRecommendations"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>earliest</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349243,11 +349819,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349295,6 +349867,8 @@ paths:
                             examples:
                                 ShadowDetectionAggregationExamplesGuardLiteShadowFindings:
                                     $ref: "#/components/examples/ShadowDetectionAggregationExamplesGuardLiteShadowFindings"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>earliest</code>, or invalid <code>group</code> or <code>status</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349309,11 +349883,9 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
+                "404":
+                    description: The requested resource does not exist — GuardLite shadow findings are not enabled
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349367,6 +349939,12 @@ paths:
                             examples:
                                 ApplyGuardRecommendationResponseExamplesFullyApplied:
                                     $ref: "#/components/examples/ApplyGuardRecommendationResponseExamplesFullyApplied"
+                "400":
+                    description: Failed validation or malformed input — request body must include <code>pipeline</code>, <code>entityType</code>, <code>jobId</code>, and a non-empty <code>actionKeys</code> array, or invalid <code>group</code>
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349381,11 +349959,19 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
+                "404":
+                    description: The requested resource does not exist — no stored recommendation matches the pipeline and datatype
                     content:
-                        text/plain:
+                        application/json:
                             schema:
-                                type: string
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "409":
+                    description: Request conflicts with current resource state — a newer recommendation exists, or the stored recommendation does not include the requested action keys
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349417,6 +350003,8 @@ paths:
             responses:
                 "200":
                     description: Confirmation that detections were marked as mitigated, including the count of updated records.
+                "400":
+                    description: Failed validation or malformed input — request body must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349431,11 +350019,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349455,8 +350039,17 @@ paths:
             summary: Start a Guard mitigation job
             description: Start an asynchronous mitigation job for a Worker Group. Returns immediately with a job ID; poll GET /ai/guard/mitigation-job/{id} for status.
             responses:
-                "200":
+                "202":
                     description: Job identifier for the started mitigation job. Use this ID to poll for status.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/GuardMitigationJobStartResponse"
+                            examples:
+                                GuardMitigationJobStartResponseExamplesAccepted:
+                                    $ref: "#/components/examples/GuardMitigationJobStartResponseExamplesAccepted"
+                "400":
+                    description: Failed validation or malformed input — invalid <code>group</code> or <code>sinceHours</code>, or <code>entityType</code> without <code>pipeline</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349471,11 +350064,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349525,10 +350114,10 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/ConsentListResponse"
+                                $ref: "#/components/schemas/Consent"
                             examples:
-                                GetAiConsentResponseExamplesAccepted:
-                                    $ref: "#/components/examples/GetAiConsentResponseExamplesAccepted"
+                                GetAiConsentResponseExamplesV2Accepted:
+                                    $ref: "#/components/examples/GetAiConsentResponseExamplesV2Accepted"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349571,10 +350160,10 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/ConsentListResponse"
+                                $ref: "#/components/schemas/Consent"
                             examples:
-                                UpdateAiConsentResponseExamplesUpdated:
-                                    $ref: "#/components/examples/UpdateAiConsentResponseExamplesUpdated"
+                                UpdateAiConsentResponseExamplesV2Updated:
+                                    $ref: "#/components/examples/UpdateAiConsentResponseExamplesV2Updated"
                 "400":
                     description: Failed validation or malformed input — Request body must include a boolean <code>accepted</code> property
                 "401":
@@ -350621,6 +351210,157 @@ paths:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+    /system/cloud-connections/accounts/export:
+        get:
+            operationId: getSystemCloudConnectionsAccountsExport
+            tags:
+                - cloud-connections
+            x-cribl-internal: false
+            x-cribl-availability: cloud
+            x-cribl-api-context:
+                - leader
+            summary: Export connected cloud accounts (Cribl.Cloud only)
+            description: Download matching accounts as a UTF-8 encoded CSV file (Cribl.Cloud only). The file starts with a UTF-8 byte order mark (U+FEFF) so that spreadsheet applications detect the encoding; a parser that does not expect it must remove it before reading the first column name. The attachment's file name contains the organization ID, the Workspace name and the export time in UTC. If more than 100,000 rows match, the file contains the first 100,000 rows and a truncation marker. Text that would run as a spreadsheet formula is prefixed with an apostrophe.
+            responses:
+                "200":
+                    description: The requested string object.
+                    content:
+                        text/csv:
+                            schema:
+                                type: string
+                            examples:
+                                CloudAccountIndexCsvResponseExamplesOneAccount:
+                                    $ref: "#/components/examples/CloudAccountIndexCsvResponseExamplesOneAccount"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: Not authorized or licensed to perform this action.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "503":
+                    description: HTTP 503
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: connectionId
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Restrict the export to one Cloud Connection ID.
+                - name: organizationId
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Restrict the export to one organization management account ID.
+                - name: ouSubtree
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Restrict the export to an OU subtree.
+                - name: membershipStates
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Comma-separated AWS account membership states.
+                - name: inScope
+                  in: query
+                  required: false
+                  schema:
+                    type: boolean
+                  description: Filter to accounts inside or outside their Cloud Connection's scope.
+                - name: trustStates
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Comma-separated account trust states.
+                - name: discoveryStates
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Comma-separated account discovery states.
+                - name: coverageCauses
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Comma-separated coverage cause codes. Available with Cloud Change Events.
+                - name: search
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Search account IDs and account names before exporting.
+                - name: changedSince
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                  description: Include accounts with change data at or after this Unix timestamp in milliseconds. Available with Cloud Change Events.
+                - name: inventoryStates
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Comma-separated inventory states. Available with inventory storage.
+                - name: inventoryCauses
+                  in: query
+                  required: false
+                  schema:
+                    oneOf:
+                        - type: array
+                          items:
+                            type: string
+                        - type: string
+                  description: Latest inventory scan issue causes. Accepts comma-separated values or repeated parameters, at most 20 codes of up to 64 characters each. Available with inventory storage.
+                  examples:
+                    missingPermissions:
+                        summary: Export accounts whose latest scan lacked permissions
+                        value: inventory:missingPermissions
+                - name: sortField
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Field to sort by (default accountId).
+                - name: sortOrder
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: Sort order, asc or desc (default asc).
     /system/cloud-connections/accounts/groupings:
         get:
             operationId: getSystemCloudConnectionsAccountsGroupings
