@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.21.1-alpha.1796166659616-fa8d84f6
+    version: 4.21.1-alpha.1796253120663-778f7eec
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -73162,8 +73162,8 @@ components:
                                                 title: Field name
                                                 description: Name of the result field this entry configures.
                                             type:
-                                                $ref: "#/components/schemas/FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems"
-                                                description: Value type the field formatter reads.
+                                                $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItems"
+                                                description: Value type the field formatter reads, or every type observed when rows disagree.
                                         additionalProperties: true
                                     description: Fields
                             additionalProperties: true
@@ -74020,8 +74020,8 @@ components:
                                                 title: Field name
                                                 description: Name of the result field this entry configures.
                                             type:
-                                                $ref: "#/components/schemas/FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems"
-                                                description: Value type the field formatter reads.
+                                                $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItems"
+                                                description: Value type the field formatter reads, or every type observed when rows disagree.
                                         additionalProperties: true
                                     description: Fields
                             additionalProperties: true
@@ -76110,8 +76110,8 @@ components:
                                                 title: Field name
                                                 description: Name of the result field this entry configures.
                                             type:
-                                                $ref: "#/components/schemas/FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems"
-                                                description: Value type the field formatter reads.
+                                                $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItems"
+                                                description: Value type the field formatter reads, or every type observed when rows disagree.
                                         additionalProperties: true
                                     description: Fields
                             additionalProperties: true
@@ -77221,8 +77221,8 @@ components:
                                                         title: Field name
                                                         description: Name of the result field this entry configures.
                                                     type:
-                                                        $ref: "#/components/schemas/FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems"
-                                                        description: Value type the field formatter reads.
+                                                        $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItems"
+                                                        description: Value type the field formatter reads, or every type observed when rows disagree.
                                                 additionalProperties: true
                                             description: Fields
                                     additionalProperties: true
@@ -80605,6 +80605,16 @@ components:
                 - context
                 - lookups
             title: ConfigGroupLookups
+        ConfigGroupSize:
+            type: object
+            properties:
+                workerProcessCount:
+                    type: integer
+                    const: 3
+                    description: Number of Worker Processes requested for this Worker Group's sizing tier. Currently only the single-node tier is supported.
+            required:
+                - workerProcessCount
+            title: ConfigGroupSize
         ConfigGroup:
             type: object
             properties:
@@ -80673,6 +80683,12 @@ components:
                 provisioned:
                     type: boolean
                     description: If <code>true</code>, the Cribl.Cloud Worker Group has active Workers provisioned. Applies only to Cribl.Cloud Worker Groups.
+                provisionedWorkerProcessCount:
+                    type: integer
+                    description: "Number of Worker Processes currently provisioned for a Cribl.Cloud Worker Group sized via <code>size</code>. Owned by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups."
+                size:
+                    $ref: "#/components/schemas/ConfigGroupSize"
+                    description: "Fixed-size sizing tier for a Cribl.Cloud Worker Group, by Worker Process count, as an alternative to <code>estimatedIngestRate</code>. Set by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups provisioned on AWS."
                 streamtags:
                     type: array
                     items:
@@ -80746,6 +80762,9 @@ components:
                 provisioned:
                     type: boolean
                     description: If <code>true</code>, the Cribl.Cloud Worker Group has active Workers provisioned. Applies only to Cribl.Cloud Worker Groups.
+                size:
+                    $ref: "#/components/schemas/ConfigGroupSize"
+                    description: "Fixed-size sizing tier for a Cribl.Cloud Worker Group, by Worker Process count, as an alternative to <code>estimatedIngestRate</code>. Set by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups provisioned on AWS."
                 sourceGroupId:
                     type: string
                     description: The <code>id</code> of an existing Worker Group, Outpost Group, or Edge Fleet to copy configuration from when creating a new Group or Fleet.
@@ -96184,6 +96203,9 @@ components:
                         logStreamEnv:
                             type: string
                             description: GitOps or LogStream environment label associated with the bundle.
+                        metricsSpreadDelayMs:
+                            type: integer
+                            description: Planned delay (ms) applied by a persistent Stream worker before sending closed 60s metric buckets, or 0 when disabled.
                         policyRev:
                             type: string
                             description: Current policies revision string.
@@ -100935,6 +100957,12 @@ components:
                 provisioned:
                     type: boolean
                     description: If <code>true</code>, the Cribl.Cloud Worker Group has active Workers provisioned. Applies only to Cribl.Cloud Worker Groups.
+                provisionedWorkerProcessCount:
+                    type: integer
+                    description: "Number of Worker Processes currently provisioned for a Cribl.Cloud Worker Group sized via <code>size</code>. Owned by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups."
+                size:
+                    $ref: "#/components/schemas/ConfigGroupSize"
+                    description: "Fixed-size sizing tier for a Cribl.Cloud Worker Group, by Worker Process count, as an alternative to <code>estimatedIngestRate</code>. Set by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups provisioned on AWS."
                 status:
                     $ref: "#/components/schemas/StreamAIGroupStatus"
                     description: <code>ready</code> when a Worker is healthy, <code>degraded</code> when Workers are connected but none is healthy, otherwise <code>provisioning</code>.
@@ -103239,6 +103267,37 @@ components:
                 - branch
                 - synced
             title: GitSyncResult
+        AgentToolSearchResult:
+            type: object
+            properties:
+                excerpt:
+                    type: string
+                    description: The parts of the page relevant to the query.
+                title:
+                    type: string
+                    description: Page title.
+                url:
+                    type: string
+                    description: Page URL.
+            required:
+                - excerpt
+                - title
+                - url
+            title: AgentToolSearchResult
+        AgentToolSearchResponse:
+            type: object
+            properties:
+                message:
+                    type: string
+                    description: Guidance for the caller when there are no results, for example where else to look.
+                results:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/AgentToolSearchResult"
+                    description: Matching pages, best first.
+            required:
+                - results
+            title: AgentToolSearchResponse
         McpTool:
             type: object
             properties:
@@ -229049,8 +229108,8 @@ components:
                                                     title: Field name
                                                     description: Name of the result field this entry configures.
                                                 type:
-                                                    $ref: "#/components/schemas/FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems"
-                                                    description: Value type the field formatter reads.
+                                                    $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItems"
+                                                    description: Value type the field formatter reads, or every type observed when rows disagree.
                                             additionalProperties: true
                                         description: Fields
                                 additionalProperties: true
@@ -230744,6 +230803,16 @@ components:
                     anyOf:
                         - type: boolean
                         - type: "null"
+                provisionedWorkerProcessCount:
+                    description: "Number of Worker Processes currently provisioned for a Cribl.Cloud Worker Group sized via <code>size</code>. Owned by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups."
+                    anyOf:
+                        - type: integer
+                        - type: "null"
+                size:
+                    description: "Fixed-size sizing tier for a Cribl.Cloud Worker Group, by Worker Process count, as an alternative to <code>estimatedIngestRate</code>. Set by Cribl.Cloud: the value is ignored in request bodies and is preserved across updates. Applies only to Cribl.Cloud Worker Groups provisioned on AWS."
+                    anyOf:
+                        - $ref: "#/components/schemas/ConfigGroupSizePartialRequest"
+                        - type: "null"
                 streamtags:
                     description: Metadata tags attached to the Worker Group, Outpost Group, or Edge Fleet for categorization, filtering, and tag-based routing and policy application. Useful for organizing Groups and Fleets and enabling tag-driven workflows in Cribl.
                     anyOf:
@@ -230798,6 +230867,14 @@ components:
                     type: string
                     description: Cloud region where the Worker Group is deployed.
             title: ConfigGroupCloudPartialRequest
+        ConfigGroupSizePartialRequest:
+            type: object
+            properties:
+                workerProcessCount:
+                    type: integer
+                    const: 3
+                    description: Number of Worker Processes requested for this Worker Group's sizing tier. Currently only the single-node tier is supported.
+            title: ConfigGroupSizePartialRequest
         KeyMetadataEntityPartialRequest:
             type: object
             properties:
@@ -239648,20 +239725,15 @@ components:
                 - graph
                 - plot
             x-speakeasy-unknown-values: allow
-        FieldTypeOptionsChartElementConfigVisualizationFieldsConfigFieldsItems:
-            type: string
+        FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItems:
             title: Field type
-            description: Value type the field formatter reads.
-            enum:
-                - "array"
-                - "boolean"
-                - "null"
-                - "number"
-                - "object"
-                - "string"
-                - "timestamp"
-                - "undefined"
-            x-speakeasy-unknown-values: allow
+            description: Value type the field formatter reads, or every type observed when rows disagree.
+            oneOf:
+                - $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItemsPart0Options"
+                - type: array
+                  minItems: 1
+                  items:
+                    $ref: "#/components/schemas/FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItemsPart0Options"
         LegendPositionOptionsChartElementConfigVisualizationLegendConfig:
             type: string
             title: Legend position
@@ -242154,6 +242226,18 @@ components:
             required:
                 - _raw
                 - _time
+        FieldTypeTypeChartElementConfigVisualizationFieldsConfigFieldsItemsPart0Options:
+            type: string
+            enum:
+                - "array"
+                - "boolean"
+                - "null"
+                - "number"
+                - "object"
+                - "string"
+                - "timestamp"
+                - "undefined"
+            x-speakeasy-unknown-values: allow
         KafkaSchemaRegistryAuthenticationType:
             type: object
             title: Kafka Schema Registry Authentication
@@ -260599,6 +260683,20 @@ components:
             summary: Undo result
             description: Example response for discarding uncommitted changes.
             value: true
+        DocsSearchResponseExamplesResults:
+            summary: Search the docs
+            description: "Answer for query=persistent queues: pages on docs.cribl.io only."
+            value:
+                results:
+                    - title: Persistent Queues | Cribl Docs
+                      url: https://docs.cribl.io/stream/persistent-queues/
+                      excerpt: Persistent queues buffer events on disk when a Destination is unavailable or applies backpressure.
+        DocsSearchResponseExamplesNoResults:
+            summary: Search the docs with no match
+            description: "Answer when no official docs page matches: no results, and guidance for the caller."
+            value:
+                results: []
+                message: No documentation results found among official Cribl pages for this query. Do not answer product-documentation questions from general knowledge; direct the user to docs.cribl.io.
         McpToolsResponseExamplesAllIntegrations:
             summary: List the tools of every enabled Integration
             description: "Answer when no serverId is set: every enabled MCP Integration that offers tools, with those tools."
@@ -260686,6 +260784,14 @@ components:
                       in: query
                       type: string
                       description: Restricts the response to one Source type.
+        WebSearchResponseExamplesResults:
+            summary: Search the web
+            description: "Answer for query=okta system log api&numResults=1: pages from any site."
+            value:
+                results:
+                    - title: System Log API | Okta Developer
+                      url: https://developer.okta.com/docs/reference/api/system-log/
+                      excerpt: The Okta System Log records system events related to your organization, to provide an audit trail.
         CreateDatasetIntelligenceResponseExamplesProcessing:
             summary: Generate dataset intelligence
             description: Example response for triggering dataset intelligence generation.
@@ -311032,6 +311138,12 @@ paths:
                             description: The canonical URL of the newly created resource.
                             schema:
                                 type: string
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug or request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -311051,6 +311163,12 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "409":
+                    description: Request conflicts with current resource state — a session with this id already exists (400 when the <code>feature-rest-crud-error-status</code> flag is disabled)
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -311096,11 +311214,11 @@ paths:
                                 ListAiSessionsResponseExamplesSessions:
                                     $ref: "#/components/examples/ListAiSessionsResponseExamplesSessions"
                 "400":
-                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    description: Failed validation or malformed input — invalid agent slug or pagination parameters
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -311173,6 +311291,12 @@ paths:
             responses:
                 "204":
                     description: No Content
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug or session id
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -311194,6 +311318,10 @@ paths:
                                 type: string
                 "404":
                     description: The requested resource does not exist — Session not found or caller is not the owner
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -311234,6 +311362,12 @@ paths:
                             examples:
                                 GetAiSessionResponseExamplesRetrieved:
                                     $ref: "#/components/examples/GetAiSessionResponseExamplesRetrieved"
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug or session id
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -311255,6 +311389,10 @@ paths:
                                 type: string
                 "404":
                     description: The requested resource does not exist — Session not found or caller is not the owner
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -311295,6 +311433,12 @@ paths:
                             examples:
                                 UpdateAiSessionResponseExamplesUpdated:
                                     $ref: "#/components/examples/UpdateAiSessionResponseExamplesUpdated"
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug, session id, or request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -311315,7 +311459,11 @@ paths:
                             schema:
                                 type: string
                 "404":
-                    description: The requested resource does not exist — Session not found or caller is not the owner
+                    description: The requested resource does not exist — the caller may not modify this existing session (masked as not found). v1 PATCH upserts an absent session; v2 also returns 404 for an absent session
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -311367,6 +311515,12 @@ paths:
                             examples:
                                 UpdateSessionSharesResponseExamplesSharesUpdated:
                                     $ref: "#/components/examples/UpdateSessionSharesResponseExamplesSharesUpdated"
+                "400":
+                    description: Failed validation or malformed input — invalid agent slug, session id, or request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -311386,6 +311540,18 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "404":
+                    description: The requested resource does not exist — session not found or caller is not the owner
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "409":
+                    description: Request conflicts with current resource state — the session was modified concurrently (<code>version</code> mismatch)
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -337523,6 +337689,74 @@ paths:
                                 $ref: "#/components/schemas/Error"
                 "503":
                     description: Versioning is not available.
+    /ai/tools/docs:
+        get:
+            operationId: getAiToolsDocs
+            tags:
+                - AI
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+                - single
+            summary: Search Cribl documentation
+            description: "Searches the official Cribl documentation at docs.cribl.io, and only there, and returns the matching pages with their URLs and excerpts. The whole answer stays below 30,000 characters. With no matching page, <code>results</code> is empty and <code>message</code> says where to look instead. In FedRAMP deployments nothing is searched: <code>results</code> is empty and <code>message</code> points to docs.cribl.io."
+            responses:
+                "200":
+                    description: The requested AgentToolSearchResponse object.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AgentToolSearchResponse"
+                            examples:
+                                DocsSearchResponseExamplesResults:
+                                    $ref: "#/components/examples/DocsSearchResponseExamplesResults"
+                                DocsSearchResponseExamplesNoResults:
+                                    $ref: "#/components/examples/DocsSearchResponseExamplesNoResults"
+                "400":
+                    description: <code>query</code> is missing or blank
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: AI is off on this Leader, or AI consent has not been accepted
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "502":
+                    description: The search failed or the Cribl AI service could not be reached
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: query
+                  in: query
+                  required: true
+                  schema:
+                    type: string
+                  description: What to search for.
     /ai/tools/mcp:
         get:
             operationId: getAiToolsMcp
@@ -337685,6 +337919,78 @@ paths:
                   schema:
                     type: integer
                   description: Maximum operations to return for a <code>query</code>, from 1 to 50. Defaults to 20. Ignored for the other lookups.
+    /ai/tools/websearch:
+        get:
+            operationId: getAiToolsWebsearch
+            tags:
+                - AI
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+                - single
+            summary: Search the web
+            description: Searches the web, any site, and returns the matching pages with their URLs and excerpts. Requires Web Search to be on in the AI settings; never available in FedRAMP deployments. The whole answer stays below 30,000 characters. With no matching page, <code>results</code> is empty and <code>message</code> says so.
+            responses:
+                "200":
+                    description: The requested AgentToolSearchResponse object.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AgentToolSearchResponse"
+                            examples:
+                                WebSearchResponseExamplesResults:
+                                    $ref: "#/components/examples/WebSearchResponseExamplesResults"
+                "400":
+                    description: <code>query</code> is missing or blank, or <code>numResults</code> is not a whole number of at least 1
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: The deployment is FedRAMP, AI is off on this Leader, AI consent has not been accepted, or Web Search is off in the AI settings
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "502":
+                    description: The search failed or the Cribl AI service could not be reached
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: query
+                  in: query
+                  required: true
+                  schema:
+                    type: string
+                  description: What to search for.
+                - name: numResults
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                  description: How many pages to return, from 1. Defaults to 3; at most 10 are returned.
     /ai/settings/dataset-intelligence/{datasetId}:
         post:
             operationId: createAiSettingsDatasetIntelligenceByDatasetId
@@ -338973,6 +339279,8 @@ paths:
                                     $ref: "#/components/examples/SetAiModeResponseExamplesUnrestricted"
                                 SetAiModeResponseExamplesByom:
                                     $ref: "#/components/examples/SetAiModeResponseExamplesByom"
+                "400":
+                    description: Failed validation or malformed input — <code>mode</code> must be <code>unrestricted</code> or <code>byom</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -338987,11 +339295,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — the deployment AI mode is locked and managed by Cribl
                 "500":
                     description: Unexpected server error.
                     content:
@@ -339034,6 +339338,8 @@ paths:
                                     $ref: "#/components/examples/SetAiModeLockResponseExamplesLocked"
                                 SetAiModeLockResponseExamplesUnlocked:
                                     $ref: "#/components/examples/SetAiModeLockResponseExamplesUnlocked"
+                "400":
+                    description: Failed validation or malformed input — request body must include a boolean <code>locked</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -339048,11 +339354,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — on SaaS, locking the AI deployment mode requires Cribl support
                 "500":
                     description: Unexpected server error.
                     content:
@@ -340657,6 +340959,8 @@ paths:
             responses:
                 "204":
                     description: Ignore rule removed, or it was already absent
+                "400":
+                    description: Failed validation or malformed input — query must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340671,11 +340975,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -340715,6 +341015,8 @@ paths:
             responses:
                 "200":
                     description: List of ignore rules with datatype, pipeline, group, and timestamp information.
+                "400":
+                    description: Failed validation or malformed input — invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340729,11 +341031,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -340768,6 +341066,8 @@ paths:
                             examples:
                                 GuardIgnoreRuleResponseExamplesCreated:
                                     $ref: "#/components/examples/GuardIgnoreRuleResponseExamplesCreated"
+                "400":
+                    description: Failed validation or malformed input — request body must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340782,11 +341082,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -340817,6 +341113,8 @@ paths:
                                     $ref: "#/components/examples/DeleteRawFindingsResponseExamplesDeleted"
                                 DeleteRawFindingsResponseExamplesNoWorkers:
                                     $ref: "#/components/examples/DeleteRawFindingsResponseExamplesNoWorkers"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>group</code>, <code>earliest</code>, <code>pipeline</code>, or <code>entityType</code>, or invalid <code>latest</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340831,11 +341129,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -340893,6 +341187,8 @@ paths:
             responses:
                 "200":
                     description: List of raw finding event samples from Worker nodes.
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>group</code>, <code>earliest</code>, <code>pipeline</code>, or <code>entityType</code>, or invalid <code>latest</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340907,11 +341203,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -340971,6 +341263,8 @@ paths:
                             examples:
                                 DetectionAggregationExamplesGuardFindings:
                                     $ref: "#/components/examples/DetectionAggregationExamplesGuardFindings"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>earliest</code>, or invalid <code>group</code> or <code>status</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340985,11 +341279,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -341053,11 +341343,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "404":
                     description: Job not found
                 "500":
@@ -341095,6 +341381,8 @@ paths:
                             examples:
                                 GuardRecommendationExamplesGuardRecommendations:
                                     $ref: "#/components/examples/GuardRecommendationExamplesGuardRecommendations"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>earliest</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -341109,11 +341397,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -341161,6 +341445,8 @@ paths:
                             examples:
                                 ShadowDetectionAggregationExamplesGuardLiteShadowFindings:
                                     $ref: "#/components/examples/ShadowDetectionAggregationExamplesGuardLiteShadowFindings"
+                "400":
+                    description: Failed validation or malformed input — missing or invalid <code>earliest</code>, or invalid <code>group</code> or <code>status</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -341175,11 +341461,9 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
+                "404":
+                    description: The requested resource does not exist — GuardLite shadow findings are not enabled
                 "500":
                     description: Unexpected server error.
                     content:
@@ -341233,6 +341517,12 @@ paths:
                             examples:
                                 ApplyGuardRecommendationResponseExamplesFullyApplied:
                                     $ref: "#/components/examples/ApplyGuardRecommendationResponseExamplesFullyApplied"
+                "400":
+                    description: Failed validation or malformed input — request body must include <code>pipeline</code>, <code>entityType</code>, <code>jobId</code>, and a non-empty <code>actionKeys</code> array, or invalid <code>group</code>
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -341247,11 +341537,19 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
+                "404":
+                    description: The requested resource does not exist — no stored recommendation matches the pipeline and datatype
                     content:
-                        text/plain:
+                        application/json:
                             schema:
-                                type: string
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "409":
+                    description: Request conflicts with current resource state — a newer recommendation exists, or the stored recommendation does not include the requested action keys
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -341283,6 +341581,8 @@ paths:
             responses:
                 "200":
                     description: Confirmation that detections were marked as mitigated, including the count of updated records.
+                "400":
+                    description: Failed validation or malformed input — request body must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -341297,11 +341597,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
@@ -341330,6 +341626,8 @@ paths:
                             examples:
                                 GuardMitigationJobStartResponseExamplesAccepted:
                                     $ref: "#/components/examples/GuardMitigationJobStartResponseExamplesAccepted"
+                "400":
+                    description: Failed validation or malformed input — invalid <code>group</code> or <code>sinceHours</code>, or <code>entityType</code> without <code>pipeline</code>
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -341344,11 +341642,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Not authorized or licensed to perform this action — AI Guard is unavailable (AI consent not accepted, AI disabled, or background detection not enabled)
                 "500":
                     description: Unexpected server error.
                     content:
