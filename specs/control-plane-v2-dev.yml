@@ -17,7 +17,7 @@ info:
     - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
     - Search context: /api/v2/m/default_search
-  version: 4.22.0-alpha.1796252951958-1fcac99e
+  version: 4.22.0-alpha.1796339274737-7a9ab7e7
   contact:
     name: Support
     url: https://portal.support.cribl.io
@@ -5965,6 +5965,7 @@ components:
             attribute name exactly. This field applies only when 'Resource
             attributes' is empty. Use Eval to copy nested attributes to the top
             level for matching.
+          deprecated: true
           items:
             type: string
             pattern: ^[a-zA-Z0-9_\.]+$
@@ -31117,262 +31118,6 @@ components:
             variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
             (group-scoped). Variable value overrides 'port' at runtime.
       title: InputTcp
-    InputAppscope:
-      type: object
-      required:
-        - type
-      properties:
-        id:
-          type: string
-          title: Input ID
-          description: Unique name for this input
-        type:
-          type: string
-          enum:
-            - appscope
-          description: Connector type identifier.
-        disabled:
-          type: boolean
-          title: Disabled
-          description: If true, the Source is disabled and will not collect data.
-        pipeline:
-          type: string
-          title: Pipeline
-          description: Pipeline to process data from this Source before sending it through
-            the Routes
-        sendToRoutes:
-          type: boolean
-          description: Select whether to send data to Routes, or directly to Destinations.
-        environment:
-          type: string
-          title: Environment
-          description: Optionally, enable this config only on a specified Git branch. If
-            empty, will be enabled everywhere.
-        pqEnabled:
-          type: boolean
-          title: Enable persistent queue
-          description: Use a disk queue to minimize data loss when connected services
-            block. See [Cribl
-            Docs](https://docs.cribl.io/stream/persistent-queues) for PQ
-            defaults (Cribl-managed Cloud Workers) and configuration options
-            (on-prem and hybrid Workers).
-        streamtags:
-          type: array
-          title: Tags
-          description: Metadata tags used for categorization and filtering.
-          items:
-            type: string
-        criblSourceProvenance:
-          $ref: "#/components/schemas/InputProvenanceTypeOptional"
-          description: Read-only metadata that records how the Source was created.
-            Preserved on update when omitted from the request body. Cannot be
-            set on create.
-        connections:
-          type: array
-          title: Use QuickConnect
-          description: Direct connections to Destinations, and optionally via a Pipeline
-            or a Pack
-          items:
-            $ref: "#/components/schemas/ConnectionConfInputKafka"
-        pq:
-          $ref: "#/components/schemas/PqType"
-          description: Persistent queue settings for this Source.
-        ipWhitelistRegex:
-          type: string
-          title: IP allowlist regex
-          description: Regex matching IP addresses that are allowed to establish a
-            connection
-        maxActiveCxn:
-          type: number
-          title: Active connection limit
-          description: Maximum number of active connections allowed per Worker Process.
-            Use 0 for unlimited.
-          minimum: 0
-        socketIdleTimeout:
-          type: number
-          title: Socket idle timeout (seconds)
-          description: How long @{product} should wait before assuming that an inactive
-            socket has timed out. After this time, the connection will be
-            closed. Leave at 0 for no inactive socket monitoring.
-          minimum: 0
-        socketEndingMaxWait:
-          type: number
-          title: Forced socket termination timeout (seconds)
-          description: How long the server will wait after initiating a closure for a
-            client to close its end of the connection. If the client doesn't
-            close the connection within this time, the server will forcefully
-            terminate the socket to prevent resource leaks and ensure efficient
-            connection cleanup and system stability. Leave at 0 for no inactive
-            socket monitoring.
-          minimum: 0
-        socketMaxLifespan:
-          type: number
-          title: Socket max lifespan (seconds)
-          description: The maximum duration a socket can remain open, even if active. This
-            helps manage resources and mitigate issues caused by TCP pinning.
-            Set to 0 to disable.
-          minimum: 0
-        enableProxyHeader:
-          type: boolean
-          title: Enable proxy protocol
-          description: Enable if the connection is proxied by a device that supports proxy
-            protocol v1 or v2
-        metadata:
-          type: array
-          title: Fields
-          description: Fields to add to events from this input
-          items:
-            $ref: "#/components/schemas/MetadataConfInputKafka"
-        breakerRulesets:
-          type: array
-          title: Event Breaker rulesets
-          description: A list of event-breaking rulesets that will be applied, in order,
-            to the input data stream
-          items:
-            type: string
-        staleChannelFlushMs:
-          type: number
-          title: Event Breaker buffer timeout (ms)
-          description: How long (in milliseconds) the Event Breaker will wait for new data
-            to be sent to a specific channel before flushing the data stream
-            out, as is, to the Pipelines
-          minimum: 10
-          maximum: 43200000
-        enableUnixPath:
-          type: boolean
-          title: UNIX domain socket
-          description: Toggle to Yes to specify a file-backed UNIX domain socket
-            connection, instead of a network host and port.
-        filter:
-          type: object
-          description: Rules that select processes for AppScope instrumentation.
-          properties:
-            allow:
-              type: array
-              title: Rules
-              description: Specify processes that AppScope should be loaded into, and the
-                config to use.
-              items:
-                type: object
-                properties:
-                  procname:
-                    type: string
-                    title: Process name
-                    description: Specify the name of a process or family of processes.
-                  arg:
-                    type: string
-                    title: Process argument
-                    description: Specify a string to substring-match against process command-line.
-                  config:
-                    type: string
-                    title: AppScope config
-                    description: Choose a config to apply to processes that match the process name
-                      and/or argument.
-                required:
-                  - procname
-                  - config
-            transportURL:
-              type: string
-              title: Transport override
-              description: To override the UNIX domain socket or address/port specified in
-                General Settings (while leaving Authentication settings as is),
-                enter a URL.
-        persistence:
-          type: object
-          title: Persistence
-          properties:
-            enable:
-              type: boolean
-              title: Enable disk spooling
-              description: Spool events and metrics on disk for Cribl Edge and Search
-            timeWindow:
-              type: string
-              title: Bucket time span
-              description: Time span for each file bucket
-            maxDataSize:
-              type: string
-              title: Data size limit
-              description: "Maximum disk space allowed to be consumed (examples: 420MB, 4GB). When limit is reached, older data will be deleted."
-              pattern: ^\d+\s*(?:\w{2})?$
-            maxDataTime:
-              title: Data age limit
-              type: string
-              description: "Maximum amount of time to retain data (examples: 2h, 4d). When limit is reached, older data will be deleted."
-              pattern: \d+[smhd]$
-            compress:
-              $ref: "#/components/schemas/DataCompressionFormatOptionsPersistence"
-              description: Data compression format
-            destPath:
-              type: string
-              title: Path location
-              description: Path to use to write metrics. Defaults to
-                $CRIBL_HOME/state/appscope
-          description: Persistence
-        authType:
-          $ref: "#/components/schemas/AuthenticationMethodOptionsAuthTokensExtItems"
-          description: Select Manual to enter an auth token directly, or select Secret to
-            use a text secret to authenticate
-        description:
-          type: string
-          title: Description
-          description: Optional description for this configuration.
-        host:
-          type: string
-          title: Address
-          description: Address to bind on. Defaults to 0.0.0.0 (all addresses).
-        port:
-          type: number
-          title: Port
-          maximum: 65535
-          description: Port to listen on
-        tls:
-          $ref: "#/components/schemas/TlsSettingsServerSideType"
-          description: TLS settings (server side)
-        unixSocketPath:
-          type: string
-          title: UNIX socket path
-          description: Path to the UNIX domain socket to listen on.
-        unixSocketPerms:
-          type:
-            - string
-            - number
-          title: UNIX socket permissions
-          description: Permissions to set for socket e.g., 777. If empty, falls back to
-            the runtime user's default permissions.
-        authToken:
-          type: string
-          title: Auth token
-          description: Shared secret to be provided by any client (in authToken header
-            field). If empty, unauthorized access is
-            permitted.<br/><br/>Write-only. Provide this credential in a
-            request. Do not rely on a response to return the stored credential,
-            because a deployment can redact it.
-          writeOnly: true
-        textSecret:
-          type: string
-          title: Auth token (text secret)
-          description: Select or create a stored text secret
-        __template_environment:
-          type: string
-          description: Binds 'environment' to a variable for dynamic value resolution. Set
-            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'environment' at runtime.
-        __template_streamtags:
-          type: string
-          description: Binds 'streamtags' to a variable for dynamic value resolution. Set
-            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'streamtags' at runtime.
-        __template_host:
-          type: string
-          description: Binds 'host' to a variable for dynamic value resolution. Set to
-            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'host' at runtime.
-        __template_port:
-          type: string
-          description: Binds 'port' to a variable for dynamic value resolution. Set to
-            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'port' at runtime.
-      title: InputAppscope
     InputWef:
       type: object
       required:
@@ -41752,7 +41497,6 @@ components:
         - $ref: "#/components/schemas/InputSophosXgXgsFirewallSyslog"
         - $ref: "#/components/schemas/InputFile"
         - $ref: "#/components/schemas/InputTcp"
-        - $ref: "#/components/schemas/InputAppscope"
         - $ref: "#/components/schemas/InputWef"
         - $ref: "#/components/schemas/InputWinEventLogs"
         - $ref: "#/components/schemas/InputAppleUnifiedLogs"
@@ -41860,7 +41604,6 @@ components:
           sophos_xg_xgs_firewall_syslog: "#/components/schemas/InputSophosXgXgsFirewallSyslog"
           file: "#/components/schemas/InputFile"
           tcp: "#/components/schemas/InputTcp"
-          appscope: "#/components/schemas/InputAppscope"
           wef: "#/components/schemas/InputWef"
           win_event_logs: "#/components/schemas/InputWinEventLogs"
           apple_unified_logs: "#/components/schemas/InputAppleUnifiedLogs"
@@ -43013,6 +42756,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -43544,6 +43288,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -44030,6 +43775,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -44234,6 +43980,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -44575,6 +44322,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -44910,6 +44658,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -45203,6 +44952,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -45438,6 +45188,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -45698,6 +45449,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -45942,6 +45694,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -47674,6 +47427,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -47991,6 +47745,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -48258,6 +48013,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -48525,6 +48281,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -48774,6 +48531,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -48980,6 +48738,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -49339,6 +49098,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -50226,6 +49986,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -50534,6 +50295,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -50737,6 +50499,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -51278,6 +51041,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -51542,6 +51306,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -51870,6 +51635,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -52245,6 +52011,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -52518,6 +52285,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -52824,6 +52592,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -53131,6 +52900,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -53399,6 +53169,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -53728,6 +53499,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -53987,6 +53759,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -54610,6 +54383,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -54791,6 +54565,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -54972,6 +54747,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -55254,6 +55030,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -55533,6 +55310,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -55936,6 +55714,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -56276,6 +56055,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -56555,6 +56335,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -56858,6 +56639,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -57151,6 +56933,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -57446,6 +57229,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -58025,6 +57809,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -58334,6 +58119,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -58628,6 +58414,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -58875,6 +58662,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -59178,6 +58966,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -59501,6 +59290,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -59757,6 +59547,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -60012,6 +59803,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -61568,6 +61360,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -61899,6 +61692,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -62312,6 +62106,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -62634,6 +62429,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -63035,6 +62831,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -63388,6 +63185,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -63737,6 +63535,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -64100,6 +63899,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -64416,6 +64216,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -65058,6 +64859,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -65406,6 +65208,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -74912,6 +74715,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -75165,6 +74969,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -75455,6 +75260,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -77166,6 +76972,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
           maximum: 1000
         pqMaxBackpressureSec:
@@ -83893,6 +83700,16 @@ components:
           items:
             type: object
             properties:
+              file:
+                type: string
+                description: File name of the deployed lookup.
+              version:
+                type: string
+                description: Version of the lookup file currently staged for deployment.
+              deployedVersion:
+                type: string
+                description: Version of the lookup file currently deployed on the Worker or
+                  Node.
               deployMode:
                 type: string
                 enum:
@@ -83900,16 +83717,6 @@ components:
                   - manual
                 description: Deploy mode configured on the lookup file.
                 x-speakeasy-unknown-values: allow
-              deployedVersion:
-                type: string
-                description: Version of the lookup file currently deployed on the Worker or
-                  Node.
-              file:
-                type: string
-                description: File name of the deployed lookup.
-              version:
-                type: string
-                description: Version of the lookup file currently staged for deployment.
             required:
               - file
           description: List of lookup files deployed to this context.
@@ -85116,8 +84923,8 @@ components:
           description: Node.js runtime version running on the node.
         os:
           oneOf:
-            - $ref: "#/components/schemas/NodeOsInfo"
             - $ref: "#/components/schemas/OsTypeHeartbeatMetadata"
+            - $ref: "#/components/schemas/NodeOsInfo"
           description: Operating system metadata collected from the node.
         outpost:
           $ref: "#/components/schemas/OutpostNodeInfo"
@@ -85877,13 +85684,13 @@ components:
       oneOf:
         - type: object
           properties:
+            backupsDirectory:
+              type: string
+              description: Filesystem path where configuration backups are stored.
             backupPersistence:
               type: string
               description: How long to retain backups. Value is a duration string such as
                 <code>24h</code>.
-            backupsDirectory:
-              type: string
-              description: Filesystem path where configuration backups are stored.
           required:
             - backupPersistence
             - backupsDirectory
@@ -85909,13 +85716,13 @@ components:
               type: boolean
               description: If <code>true</code>, enable automatic rollback if an upgrade
                 fails. Otherwise, <code>false</code>.
-            rollbackRetries:
-              type: integer
-              description: Number of times to retry a rollback before marking it as failed.
             rollbackTimeout:
               type: integer
               description: Maximum duration in milliseconds to wait for a rollback to complete
                 before marking it as failed.
+            rollbackRetries:
+              type: integer
+              description: Number of times to retry a rollback before marking it as failed.
           required:
             - rollbackEnabled
         - $ref: "#/components/schemas/EmptyObject"
@@ -85936,6 +85743,12 @@ components:
       oneOf:
         - type: object
           properties:
+            minVersion:
+              type: string
+              description: Minimum TLS protocol version to accept.
+            maxVersion:
+              type: string
+              description: Maximum TLS protocol version to accept.
             defaultCipherList:
               type: string
               description: Cipher suite list to use for TLS connections. <code>DEFAULT</code>
@@ -85944,12 +85757,6 @@ components:
               type: string
               description: ECDH curve name for TLS key exchange. Use <code>auto</code> to let
                 Node.js choose.
-            maxVersion:
-              type: string
-              description: Maximum TLS protocol version to accept.
-            minVersion:
-              type: string
-              description: Minimum TLS protocol version to accept.
             rejectUnauthorized:
               type: boolean
               description: If <code>true</code>, reject TLS certificates that cannot be
@@ -86352,13 +86159,13 @@ components:
               items:
                 type: object
                 properties:
+                  flagId:
+                    type: string
+                    description: Unique identifier of the feature flag to override.
                   disabled:
                     type: boolean
                     description: If <code>true</code>, the feature flag is disabled. Otherwise,
                       <code>false</code>.
-                  flagId:
-                    type: string
-                    description: Unique identifier of the feature flag to override.
               description: List of feature flag overrides applied to this Cribl instance.
             logFileMaxFiles:
               type: integer
@@ -86625,14 +86432,46 @@ components:
       items:
         type: object
         properties:
+          oldName:
+            type: string
+            description: Original file path before the change.
+          newName:
+            type: string
+            description: New file path after the change.
           addedLines:
             type: integer
             description: Number of lines added in this file.
+          deletedLines:
+            type: integer
+            description: Number of lines deleted in this file.
+          isCombined:
+            type: boolean
+            description: If <code>true</code>, this is a combined diff (merge commit).
+              Otherwise, <code>false</code>.
+          isGitDiff:
+            type: boolean
+            description: If <code>true</code>, this diff was generated by Git. Otherwise,
+              <code>false</code>.
+          language:
+            type: string
+            description: File extension of the changed file specified in
+              <code>newName</code>, used for syntax highlighting. Omitted for
+              files without an extension.
           blocks:
             type: array
             items:
               type: object
               properties:
+                oldStartLine:
+                  type: integer
+                  description: Starting line number in the original file for this hunk.
+                oldStartLine2:
+                  type: integer
+                  description: Starting line number in the original file for the second parent,
+                    present in combined diffs.
+                newStartLine:
+                  type: integer
+                  description: Starting line number in the new file for this hunk.
                 header:
                   type: string
                   description: Unified diff hunk header.
@@ -86641,16 +86480,6 @@ components:
                 lines:
                   $ref: "#/components/schemas/GitDiffLines"
                   description: Array of lines in this diff hunk.
-                newStartLine:
-                  type: integer
-                  description: Starting line number in the new file for this hunk.
-                oldStartLine:
-                  type: integer
-                  description: Starting line number in the original file for this hunk.
-                oldStartLine2:
-                  type: integer
-                  description: Starting line number in the original file for the second parent,
-                    present in combined diffs.
               required:
                 - header
                 - lines
@@ -86658,76 +86487,6 @@ components:
                 - oldStartLine
             description: Array of diff blocks (hunks) showing changed line ranges in this
               file.
-          changedPercentage:
-            type: number
-            description: Percentage of lines in the file that changed.
-          checksumAfter:
-            type: string
-            description: Checksum of the new file.
-          checksumBefore:
-            oneOf:
-              - type: string
-              - type: array
-                items:
-                  type: string
-            description: Checksum of the original file. May be an array for combined diffs.
-          deletedFileMode:
-            type: string
-            description: File mode of the deleted file, present when the file was deleted.
-          deletedLines:
-            type: integer
-            description: Number of lines deleted in this file.
-          isBinary:
-            type: boolean
-            description: If <code>true</code>, this file is a binary file and the diff
-              content is not shown. Otherwise, <code>false</code>.
-          isCombined:
-            type: boolean
-            description: If <code>true</code>, this is a combined diff (merge commit).
-              Otherwise, <code>false</code>.
-          isCopy:
-            type: boolean
-            description: If <code>true</code>, this file was copied from another path.
-              Otherwise, <code>false</code>.
-          isDeleted:
-            type: boolean
-            description: If <code>true</code>, this file was deleted in the commit.
-              Otherwise, <code>false</code>.
-          isGitDiff:
-            type: boolean
-            description: If <code>true</code>, this diff was generated by Git. Otherwise,
-              <code>false</code>.
-          isNew:
-            type: boolean
-            description: If <code>true</code>, this file was added in the commit. Otherwise,
-              <code>false</code>.
-          isRename:
-            type: boolean
-            description: If <code>true</code>, this file was renamed. Otherwise,
-              <code>false</code>.
-          isTooBig:
-            type: boolean
-            description: If <code>true</code>, the diff was truncated because it exceeded
-              the line limit. Otherwise, <code>false</code>.
-          language:
-            type: string
-            description: File extension of the changed file specified in
-              <code>newName</code>, used for syntax highlighting. Omitted for
-              files without an extension.
-          mode:
-            type: string
-            description: Combined file mode when both old and new modes are the same.
-          newFileMode:
-            type: string
-            description: File mode of the new file, present when the file was added.
-          newMode:
-            type: string
-            description: File mode of the new file.
-            examples:
-              - "100644"
-          newName:
-            type: string
-            description: New file path after the change.
           oldMode:
             oneOf:
               - type: string
@@ -86737,12 +86496,60 @@ components:
             description: File mode of the original file. May be an array for combined diffs.
             examples:
               - "100644"
-          oldName:
+          newMode:
             type: string
-            description: Original file path before the change.
+            description: File mode of the new file.
+            examples:
+              - "100644"
+          deletedFileMode:
+            type: string
+            description: File mode of the deleted file, present when the file was deleted.
+          newFileMode:
+            type: string
+            description: File mode of the new file, present when the file was added.
+          isDeleted:
+            type: boolean
+            description: If <code>true</code>, this file was deleted in the commit.
+              Otherwise, <code>false</code>.
+          isNew:
+            type: boolean
+            description: If <code>true</code>, this file was added in the commit. Otherwise,
+              <code>false</code>.
+          isCopy:
+            type: boolean
+            description: If <code>true</code>, this file was copied from another path.
+              Otherwise, <code>false</code>.
+          isRename:
+            type: boolean
+            description: If <code>true</code>, this file was renamed. Otherwise,
+              <code>false</code>.
+          isBinary:
+            type: boolean
+            description: If <code>true</code>, this file is a binary file and the diff
+              content is not shown. Otherwise, <code>false</code>.
+          isTooBig:
+            type: boolean
+            description: If <code>true</code>, the diff was truncated because it exceeded
+              the line limit. Otherwise, <code>false</code>.
           unchangedPercentage:
             type: number
             description: Percentage of lines in the file that are unchanged.
+          changedPercentage:
+            type: number
+            description: Percentage of lines in the file that changed.
+          checksumBefore:
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+            description: Checksum of the original file. May be an array for combined diffs.
+          checksumAfter:
+            type: string
+            description: Checksum of the new file.
+          mode:
+            type: string
+            description: Combined file mode when both old and new modes are the same.
         required:
           - addedLines
           - blocks
@@ -86982,13 +86789,13 @@ components:
           items:
             type: object
             properties:
+              path:
+                type: string
+                description: File path relative to the configuration root.
               index:
                 type: string
                 description: Status code for the file in the index (staging area), using Git
                   short-format notation.
-              path:
-                type: string
-                description: File path relative to the configuration root.
               working_dir:
                 type: string
                 description: Status code for the file in the working directory, using Git
@@ -87475,9 +87282,6 @@ components:
         - $ref: "#/components/schemas/InputTcpPartialRequest"
           required:
             - type
-        - $ref: "#/components/schemas/InputAppscopePartialRequest"
-          required:
-            - type
         - $ref: "#/components/schemas/InputWefPartialRequest"
           required:
             - type
@@ -87671,7 +87475,6 @@ components:
           sophos_xg_xgs_firewall_syslog: "#/components/schemas/InputSophosXgXgsFirewallSyslogPartialRequest"
           file: "#/components/schemas/InputFilePartialRequest"
           tcp: "#/components/schemas/InputTcpPartialRequest"
-          appscope: "#/components/schemas/InputAppscopePartialRequest"
           wef: "#/components/schemas/InputWefPartialRequest"
           win_event_logs: "#/components/schemas/InputWinEventLogsPartialRequest"
           apple_unified_logs: "#/components/schemas/InputAppleUnifiedLogsPartialRequest"
@@ -87875,6 +87678,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -88886,6 +88690,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -89849,6 +89654,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -90389,6 +90195,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -90950,6 +90757,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -91555,6 +91363,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -92185,6 +91994,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -92682,6 +92492,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -93116,6 +92927,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -93768,6 +93580,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -94780,6 +94593,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -95400,6 +95214,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -95932,6 +95747,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -96469,6 +96285,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -97148,6 +96965,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -97848,6 +97666,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -98350,6 +98169,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -98840,6 +98660,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -99422,6 +99243,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -100011,6 +99833,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -100716,6 +100539,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -101330,6 +101154,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -101667,6 +101492,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -102146,6 +101972,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -102549,6 +102376,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -102807,6 +102635,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -103241,6 +103070,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -103715,6 +103545,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -104313,6 +104144,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -104772,6 +104604,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -105441,6 +105274,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -105920,6 +105754,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -106258,6 +106093,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -106636,6 +106472,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -106899,6 +106736,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -107484,6 +107322,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -108182,6 +108021,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -108718,6 +108558,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -108994,6 +108835,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -109647,6 +109489,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -110178,6 +110021,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -110445,6 +110289,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -110863,6 +110708,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -111574,6 +111420,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -111977,6 +111824,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -112769,6 +112617,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -113178,6 +113027,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -113677,6 +113527,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -114227,6 +114078,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -114701,6 +114553,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -115228,6 +115081,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -115755,6 +115609,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -116282,6 +116137,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -116809,6 +116665,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -117336,6 +117193,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -117864,6 +117722,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -118391,6 +118250,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -118918,6 +118778,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -119445,6 +119306,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -119971,6 +119833,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -120468,6 +120331,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -120840,594 +120704,6 @@ components:
             - type: string
             - type: "null"
       title: InputTcpPartialRequest
-    InputAppscopePartialRequest:
-      type: object
-      properties:
-        id:
-          title: Input ID
-          description: Unique name for this input
-          anyOf:
-            - type: string
-            - type: "null"
-        type:
-          type: string
-          enum:
-            - appscope
-          description: Connector type identifier.
-        disabled:
-          title: Disabled
-          description: If true, the Source is disabled and will not collect data.
-          anyOf:
-            - type: boolean
-            - type: "null"
-        pipeline:
-          title: Pipeline
-          description: Pipeline to process data from this Source before sending it through
-            the Routes
-          anyOf:
-            - type: string
-            - type: "null"
-        sendToRoutes:
-          description: Select whether to send data to Routes, or directly to Destinations.
-          anyOf:
-            - type: boolean
-            - type: "null"
-        environment:
-          title: Environment
-          description: Optionally, enable this config only on a specified Git branch. If
-            empty, will be enabled everywhere.
-          anyOf:
-            - type: string
-            - type: "null"
-        pqEnabled:
-          title: Enable persistent queue
-          description: Use a disk queue to minimize data loss when connected services
-            block. See [Cribl
-            Docs](https://docs.cribl.io/stream/persistent-queues) for PQ
-            defaults (Cribl-managed Cloud Workers) and configuration options
-            (on-prem and hybrid Workers).
-          anyOf:
-            - type: boolean
-            - type: "null"
-        streamtags:
-          title: Tags
-          description: Metadata tags used for categorization and filtering.
-          anyOf:
-            - type: array
-              items:
-                type: string
-            - type: "null"
-        criblSourceProvenance:
-          title: Input provenance
-          description: Read-only metadata that records how the Source was created.
-            Preserved on update when omitted from the request body. Cannot be
-            set on create.
-          readOnly: true
-          anyOf:
-            - type: object
-              additionalProperties: false
-              properties:
-                origin:
-                  description: Feature that created the Source.
-                  anyOf:
-                    - type: string
-                      enum:
-                        - data_source_discovery
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-                destinationArn:
-                  description: ARN of the S3 bucket or Firehose delivery stream configured as the
-                    Source.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                sourceArn:
-                  description: ARN of the AWS resource that produces the logs.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                sourceService:
-                  description: Resolved DSD source-service offering, when known.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                accountId:
-                  description: Cloud tenant or scope id the Source was configured for (for example
-                    an AWS account id, GCP project or folder id, or Azure
-                    subscription or resource group id).
-                  anyOf:
-                    - type: string
-                      minLength: 1
-                    - type: "null"
-                templateFamily:
-                  description: Infrastructure-as-code family that provisioned the AWS resources
-                    (absent means cloudformation).
-                  anyOf:
-                    - type: string
-                      enum:
-                        - cloudformation
-                        - terraform
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-            - type: "null"
-        connections:
-          title: Use QuickConnect
-          description: Direct connections to Destinations, and optionally via a Pipeline
-            or a Pack
-          anyOf:
-            - type: array
-              items:
-                $ref: "#/components/schemas/ConnectionConfInputKafka"
-            - type: "null"
-        pq:
-          description: Persistent queue settings for this Source.
-          anyOf:
-            - type: object
-              properties:
-                mode:
-                  title: Mode
-                  description: With Smart mode (deprecated), PQ will write events to the
-                    filesystem only when it detects backpressure from the
-                    processing engine. Smart mode will have no new development
-                    starting July 2026, followed by End of Support and feature
-                    removal (auto-migrating to Always On) in January 2027. We
-                    recommend using Always On mode instead. With Always On mode,
-                    PQ will always write events directly to the queue before
-                    forwarding them to the processing engine.
-                  x-speakeasy-enum-descriptions:
-                    - Smart (Deprecated)
-                    - Always On
-                  anyOf:
-                    - type: string
-                      enum:
-                        - smart
-                        - always
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-                maxBufferSizeBytes:
-                  title: Buffer size limit (bytes)
-                  description: The maximum size to hold in memory before writing events to disk.
-                    Enter a numeral with units of KB, MB, etc. The minimum value
-                    is 64KB and the maximum value is 10MB.
-                  anyOf:
-                    - type: string
-                      pattern: ^\d+\s*(?:\w{2})?$
-                    - type: "null"
-                maxBufferSize:
-                  title: Buffer size limit (events - deprecated)
-                  description: Maximum number of events to hold in memory before writing the
-                    events to disk. Deprecated and only supported in workers <
-                    v4.17.0. Use maxBufferSizeBytes instead.
-                  anyOf:
-                    - type: number
-                      minimum: 42
-                    - type: "null"
-                commitFrequency:
-                  title: Commit frequency
-                  description: The number of events to send downstream before committing that
-                    Stream has read them. Lower values increase cursor-write
-                    IOPS and can add disk pressure, including on shared storage.
-                  anyOf:
-                    - type: number
-                      minimum: 42
-                    - type: "null"
-                maxFileSize:
-                  title: File size limit
-                  description: The maximum size to store in each queue file before closing and
-                    optionally compressing. Enter a numeral with units of KB,
-                    MB, etc.
-                  anyOf:
-                    - type: string
-                      pattern: ^\d+\s*(?:\w{2})?$
-                    - type: "null"
-                maxSize:
-                  title: Queue size limit
-                  description: The maximum disk space that the queue can consume (as an average
-                    per Worker Process) before queueing stops. Enter a numeral
-                    with units of KB, MB, etc.
-                  anyOf:
-                    - type: string
-                      pattern: ^\d+\s*(?:\w{2})?$
-                    - type: "null"
-                path:
-                  title: Queue file path
-                  description: "The location for the persistent queue files. To this field's value, the system will append: /<worker-id>/inputs/<input-id>"
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                compress:
-                  x-speakeasy-enum-descriptions:
-                    - None
-                    - Gzip
-                  title: Compression
-                  description: Codec to use to compress the persisted data
-                  anyOf:
-                    - type: string
-                      enum:
-                        - none
-                        - gzip
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-                onBackpressure:
-                  title: Queue-full behavior
-                  description: Whether to block or drop events when the queue is exerting
-                    backpressure (full capacity or low disk). 'Block' is the
-                    same behavior as non-PQ blocking. 'Drop new data' throws
-                    away incoming data, while leaving the contents of the PQ
-                    unchanged.
-                  x-speakeasy-enum-descriptions:
-                    - Block
-                    - Drop new data
-                  anyOf:
-                    - type: string
-                      enum:
-                        - block
-                        - drop
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-            - type: "null"
-        ipWhitelistRegex:
-          title: IP allowlist regex
-          description: Regex matching IP addresses that are allowed to establish a
-            connection
-          anyOf:
-            - type: string
-            - type: "null"
-        maxActiveCxn:
-          title: Active connection limit
-          description: Maximum number of active connections allowed per Worker Process.
-            Use 0 for unlimited.
-          anyOf:
-            - type: number
-              minimum: 0
-            - type: "null"
-        socketIdleTimeout:
-          title: Socket idle timeout (seconds)
-          description: How long @{product} should wait before assuming that an inactive
-            socket has timed out. After this time, the connection will be
-            closed. Leave at 0 for no inactive socket monitoring.
-          anyOf:
-            - type: number
-              minimum: 0
-            - type: "null"
-        socketEndingMaxWait:
-          title: Forced socket termination timeout (seconds)
-          description: How long the server will wait after initiating a closure for a
-            client to close its end of the connection. If the client doesn't
-            close the connection within this time, the server will forcefully
-            terminate the socket to prevent resource leaks and ensure efficient
-            connection cleanup and system stability. Leave at 0 for no inactive
-            socket monitoring.
-          anyOf:
-            - type: number
-              minimum: 0
-            - type: "null"
-        socketMaxLifespan:
-          title: Socket max lifespan (seconds)
-          description: The maximum duration a socket can remain open, even if active. This
-            helps manage resources and mitigate issues caused by TCP pinning.
-            Set to 0 to disable.
-          anyOf:
-            - type: number
-              minimum: 0
-            - type: "null"
-        enableProxyHeader:
-          title: Enable proxy protocol
-          description: Enable if the connection is proxied by a device that supports proxy
-            protocol v1 or v2
-          anyOf:
-            - type: boolean
-            - type: "null"
-        metadata:
-          title: Fields
-          description: Fields to add to events from this input
-          anyOf:
-            - type: array
-              items:
-                $ref: "#/components/schemas/MetadataConfInputKafka"
-            - type: "null"
-        breakerRulesets:
-          title: Event Breaker rulesets
-          description: A list of event-breaking rulesets that will be applied, in order,
-            to the input data stream
-          anyOf:
-            - type: array
-              items:
-                type: string
-            - type: "null"
-        staleChannelFlushMs:
-          title: Event Breaker buffer timeout (ms)
-          description: How long (in milliseconds) the Event Breaker will wait for new data
-            to be sent to a specific channel before flushing the data stream
-            out, as is, to the Pipelines
-          anyOf:
-            - type: number
-              minimum: 10
-              maximum: 43200000
-            - type: "null"
-        enableUnixPath:
-          title: UNIX domain socket
-          description: Toggle to Yes to specify a file-backed UNIX domain socket
-            connection, instead of a network host and port.
-          anyOf:
-            - type: boolean
-            - type: "null"
-        filter:
-          description: Rules that select processes for AppScope instrumentation.
-          anyOf:
-            - type: object
-              properties:
-                allow:
-                  title: Rules
-                  description: Specify processes that AppScope should be loaded into, and the
-                    config to use.
-                  anyOf:
-                    - type: array
-                      items:
-                        type: object
-                        properties:
-                          procname:
-                            type: string
-                            title: Process name
-                            description: Specify the name of a process or family of processes.
-                          arg:
-                            type: string
-                            title: Process argument
-                            description: Specify a string to substring-match against process command-line.
-                          config:
-                            type: string
-                            title: AppScope config
-                            description: Choose a config to apply to processes that match the process name
-                              and/or argument.
-                        required:
-                          - procname
-                          - config
-                    - type: "null"
-                transportURL:
-                  title: Transport override
-                  description: To override the UNIX domain socket or address/port specified in
-                    General Settings (while leaving Authentication settings as
-                    is), enter a URL.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-            - type: "null"
-        persistence:
-          title: Persistence
-          description: Persistence
-          anyOf:
-            - type: object
-              properties:
-                enable:
-                  title: Enable disk spooling
-                  description: Spool events and metrics on disk for Cribl Edge and Search
-                  anyOf:
-                    - type: boolean
-                    - type: "null"
-                timeWindow:
-                  title: Bucket time span
-                  description: Time span for each file bucket
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                maxDataSize:
-                  title: Data size limit
-                  description: "Maximum disk space allowed to be consumed (examples: 420MB, 4GB). When limit is reached, older data will be deleted."
-                  anyOf:
-                    - type: string
-                      pattern: ^\d+\s*(?:\w{2})?$
-                    - type: "null"
-                maxDataTime:
-                  title: Data age limit
-                  description: "Maximum amount of time to retain data (examples: 2h, 4d). When limit is reached, older data will be deleted."
-                  anyOf:
-                    - type: string
-                      pattern: \d+[smhd]$
-                    - type: "null"
-                compress:
-                  title: Data compression format
-                  description: Data compression format
-                  anyOf:
-                    - type: string
-                      enum:
-                        - none
-                        - gzip
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-                destPath:
-                  title: Path location
-                  description: Path to use to write metrics. Defaults to
-                    $CRIBL_HOME/state/appscope
-                  anyOf:
-                    - type: string
-                    - type: "null"
-            - type: "null"
-        authType:
-          title: Authentication method
-          description: Select Manual to enter an auth token directly, or select Secret to
-            use a text secret to authenticate
-          anyOf:
-            - type: string
-              enum:
-                - manual
-                - secret
-              x-speakeasy-unknown-values: allow
-            - type: "null"
-        description:
-          title: Description
-          description: Optional description for this configuration.
-          anyOf:
-            - type: string
-            - type: "null"
-        host:
-          title: Address
-          description: Address to bind on. Defaults to 0.0.0.0 (all addresses).
-          anyOf:
-            - type: string
-            - type: "null"
-        port:
-          title: Port
-          description: Port to listen on
-          anyOf:
-            - type: number
-              maximum: 65535
-            - type: "null"
-        tls:
-          title: TLS settings (server side)
-          description: TLS settings (server side)
-          anyOf:
-            - type: object
-              properties:
-                disabled:
-                  title: Disabled
-                  description: Disabled
-                  anyOf:
-                    - type: boolean
-                    - type: "null"
-                requestCert:
-                  title: Authenticate client (mutual auth)
-                  description: Require clients to present their certificates. Used to perform
-                    client authentication using SSL certs.
-                  anyOf:
-                    - type: boolean
-                    - type: "null"
-                caPath:
-                  title: CA certificate path
-                  description: Path on server containing CA certificates to use. PEM format. Can
-                    reference $ENV_VARS.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                rejectUnauthorized:
-                  title: Validate client certificates
-                  description: Reject certificates not authorized by a CA in the CA certificate
-                    path or by another trusted CA (such as the system's)
-                  anyOf:
-                    - type: boolean
-                    - type: "null"
-                commonNameRegex:
-                  title: Common name
-                  description: Regex matching allowable common names in peer certificates' subject
-                    attribute
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                certificateName:
-                  title: Certificate
-                  description: The name of the predefined certificate
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                privKeyPath:
-                  title: Private key path
-                  description: Path on server containing the private key to use. PEM format. Can
-                    reference $ENV_VARS.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                passphrase:
-                  title: Passphrase
-                  description: Passphrase to use to decrypt private key<br/><br/>Write-only.
-                    Provide this credential in a request. Do not rely on a
-                    response to return the stored credential, because a
-                    deployment can redact it.
-                  writeOnly: true
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                certPath:
-                  title: Certificate path
-                  description: Path on server containing certificates to use. PEM format. Can
-                    reference $ENV_VARS.
-                  anyOf:
-                    - type: string
-                    - type: "null"
-                minVersion:
-                  title: Minimum TLS version
-                  description: Minimum TLS version to accept from clients.
-                  anyOf:
-                    - type: string
-                      enum:
-                        - TLSv1
-                        - TLSv1.1
-                        - TLSv1.2
-                        - TLSv1.3
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-                maxVersion:
-                  title: Maximum TLS version
-                  description: Maximum TLS version to accept from clients.
-                  anyOf:
-                    - type: string
-                      enum:
-                        - TLSv1
-                        - TLSv1.1
-                        - TLSv1.2
-                        - TLSv1.3
-                      x-speakeasy-unknown-values: allow
-                    - type: "null"
-            - type: "null"
-        unixSocketPath:
-          title: UNIX socket path
-          description: Path to the UNIX domain socket to listen on.
-          anyOf:
-            - type: string
-            - type: "null"
-        unixSocketPerms:
-          title: UNIX socket permissions
-          description: Permissions to set for socket e.g., 777. If empty, falls back to
-            the runtime user's default permissions.
-          anyOf:
-            - type:
-                - string
-                - number
-            - type: "null"
-        authToken:
-          title: Auth token
-          description: Shared secret to be provided by any client (in authToken header
-            field). If empty, unauthorized access is
-            permitted.<br/><br/>Write-only. Provide this credential in a
-            request. Do not rely on a response to return the stored credential,
-            because a deployment can redact it.
-          writeOnly: true
-          anyOf:
-            - type: string
-            - type: "null"
-        textSecret:
-          title: Auth token (text secret)
-          description: Select or create a stored text secret
-          anyOf:
-            - type: string
-            - type: "null"
-        __template_environment:
-          description: Binds 'environment' to a variable for dynamic value resolution. Set
-            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'environment' at runtime.
-          anyOf:
-            - type: string
-            - type: "null"
-        __template_streamtags:
-          description: Binds 'streamtags' to a variable for dynamic value resolution. Set
-            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'streamtags' at runtime.
-          anyOf:
-            - type: string
-            - type: "null"
-        __template_host:
-          description: Binds 'host' to a variable for dynamic value resolution. Set to
-            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'host' at runtime.
-          anyOf:
-            - type: string
-            - type: "null"
-        __template_port:
-          description: Binds 'port' to a variable for dynamic value resolution. Set to
-            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
-            (group-scoped). Variable value overrides 'port' at runtime.
-          anyOf:
-            - type: string
-            - type: "null"
-      title: InputAppscopePartialRequest
     InputWefPartialRequest:
       type: object
       properties:
@@ -121586,6 +120862,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -122215,6 +121492,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -122576,6 +121854,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -122854,6 +122133,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -123190,6 +122470,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -123525,6 +122806,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -124050,6 +123332,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -124597,6 +123880,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -125167,6 +124451,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -125504,6 +124789,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -126197,6 +125483,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -126890,6 +126177,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -127526,6 +126814,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -127939,6 +127228,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -128531,6 +127821,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -129098,6 +128389,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -129645,6 +128937,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -130191,6 +129484,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -130737,6 +130031,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -131268,6 +130563,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -131748,6 +131044,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -132295,6 +131592,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -132840,6 +132138,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -133362,6 +132661,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -134178,6 +133478,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -134666,6 +133967,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -135215,6 +134517,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -135638,6 +134941,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -136144,6 +135448,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -136630,6 +135935,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -137177,6 +136483,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -137723,6 +137030,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -138269,6 +137577,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -138821,6 +138130,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -139348,6 +138658,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -139894,6 +139205,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -140440,6 +139752,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -140987,6 +140300,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -141519,6 +140833,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -141949,6 +141264,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -142445,6 +141761,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -142972,6 +142289,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -143499,6 +142817,7 @@ components:
                   description: Maximum number of events to hold in memory before writing the
                     events to disk. Deprecated and only supported in workers <
                     v4.17.0. Use maxBufferSizeBytes instead.
+                  deprecated: true
                   anyOf:
                     - type: number
                       minimum: 42
@@ -144978,6 +144297,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -145766,6 +145086,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -146545,6 +145866,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -146984,6 +146306,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -147599,6 +146922,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -148226,6 +147550,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -148781,6 +148106,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -149256,6 +148582,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -149703,6 +149030,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -150130,6 +149458,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -153055,6 +152384,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -153576,6 +152906,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -153995,6 +153326,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -154455,6 +153787,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -155047,6 +154380,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -155365,6 +154699,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -155930,6 +155265,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -157308,6 +156644,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -157857,6 +157194,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -158191,6 +157529,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -159608,6 +158947,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -160558,6 +159898,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -161423,6 +160764,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -162077,6 +161419,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -162598,6 +161941,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -163098,6 +162442,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -163623,6 +162968,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -164095,6 +163441,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -164620,6 +163967,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -165028,6 +164376,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -166083,6 +165432,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -166371,6 +165721,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -166659,6 +166010,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -167106,6 +166458,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -167543,6 +166896,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -168183,6 +167537,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -168733,6 +168088,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -169325,6 +168681,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -169843,6 +169200,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -170324,6 +169682,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -170811,6 +170170,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -171827,6 +171187,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -172427,6 +171788,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -172919,6 +172281,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -173432,6 +172795,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -174060,6 +173424,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -174710,6 +174075,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -175148,6 +174514,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -175587,6 +174954,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -178361,6 +177729,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -179002,6 +178371,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -179733,6 +179103,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -180262,6 +179633,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -180888,6 +180260,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -181461,6 +180834,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -182128,6 +181502,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -182705,6 +182080,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -183210,6 +182586,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -184264,6 +183641,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -184844,6 +184222,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -201311,6 +200690,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -201820,6 +201200,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -202365,6 +201746,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -205281,6 +204663,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use pqMaxBufferSizeBytes instead.
+          deprecated: true
           anyOf:
             - type: number
               minimum: 42
@@ -223173,6 +222556,10 @@ components:
         targetContext:
           $ref: "#/components/schemas/TargetContext"
           description: "Target context for subsequent event processing after applying the Route: <code>group</code> (Worker Group or Edge Fleet) or <code>pack</code>."
+        id:
+          type: string
+          description: Unique identifier for the Route. If omitted, the server generates a
+            deterministic identifier.
         final:
           type: boolean
           description: If <code>true</code> (default), the Route processes matched events
@@ -223182,10 +222569,6 @@ components:
             events and sends them to the specified Pipeline, and all events
             (matched and non-matched) continue to the next Route. Must be
             <code>false</code> to clone events.
-        id:
-          type: string
-          description: Unique identifier for the Route. If omitted, the server generates a
-            deterministic identifier.
       required:
         - name
         - pipeline
@@ -223411,13 +222794,13 @@ components:
     FeatureFlagOverrideConfSystemSettingsConf:
       type: object
       properties:
+        flagId:
+          type: string
+          description: Unique identifier of the feature flag to override.
         disabled:
           type: boolean
           description: If <code>true</code>, the feature flag is disabled. Otherwise,
             <code>false</code>.
-        flagId:
-          type: string
-          description: Unique identifier of the feature flag to override.
       required:
         - disabled
         - flagId
@@ -223741,6 +223124,7 @@ components:
           description: Maximum number of events to hold in memory before writing the
             events to disk. Deprecated and only supported in workers < v4.17.0.
             Use maxBufferSizeBytes instead.
+          deprecated: true
           minimum: 42
         commitFrequency:
           type: number
@@ -225581,16 +224965,6 @@ components:
         sendToRoutes: true
         pqEnabled: false
       description: Example request body for creating a Apple Unified Logs Source.
-    InputCreateExamplesV2Appscope:
-      summary: AppScope
-      value:
-        id: appscope-source
-        type: appscope
-        host: 0.0.0.0
-        port: 9109
-        sendToRoutes: true
-        pqEnabled: false
-      description: Example request body for creating a AppScope Source.
     InputCreateExamplesV2AzureBlob:
       summary: Azure Blob
       value:
@@ -226867,16 +226241,6 @@ components:
         sendToRoutes: true
         pqEnabled: false
       description: "Example request body for updating a Apple Unified Logs Source.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-    UpdateInputExamplesV2Appscope:
-      summary: AppScope
-      value:
-        id: appscope-source
-        type: appscope
-        host: 0.0.0.0
-        port: 9109
-        sendToRoutes: true
-        pqEnabled: false
-      description: "Example request body for updating a AppScope Source.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
     UpdateInputExamplesV2AzureBlob:
       summary: Azure Blob
       value:
@@ -236967,8 +236331,6 @@ paths:
                 $ref: "#/components/examples/InputCreateExamplesV2AquaSecurityHec"
               InputCreateExamplesV2AppleUnifiedLogs:
                 $ref: "#/components/examples/InputCreateExamplesV2AppleUnifiedLogs"
-              InputCreateExamplesV2Appscope:
-                $ref: "#/components/examples/InputCreateExamplesV2Appscope"
               InputCreateExamplesV2AzureBlob:
                 $ref: "#/components/examples/InputCreateExamplesV2AzureBlob"
               InputCreateExamplesV2AzureVNetFlowLog:
@@ -237338,8 +236700,6 @@ paths:
                 $ref: "#/components/examples/UpdateInputExamplesV2AquaSecurityHec"
               UpdateInputExamplesV2AppleUnifiedLogs:
                 $ref: "#/components/examples/UpdateInputExamplesV2AppleUnifiedLogs"
-              UpdateInputExamplesV2Appscope:
-                $ref: "#/components/examples/UpdateInputExamplesV2Appscope"
               UpdateInputExamplesV2AzureBlob:
                 $ref: "#/components/examples/UpdateInputExamplesV2AzureBlob"
               UpdateInputExamplesV2AzureVNetFlowLog:
@@ -242882,8 +242242,6 @@ paths:
                 $ref: "#/components/examples/InputCreateExamplesV2AquaSecurityHec"
               InputCreateExamplesV2AppleUnifiedLogs:
                 $ref: "#/components/examples/InputCreateExamplesV2AppleUnifiedLogs"
-              InputCreateExamplesV2Appscope:
-                $ref: "#/components/examples/InputCreateExamplesV2Appscope"
               InputCreateExamplesV2AzureBlob:
                 $ref: "#/components/examples/InputCreateExamplesV2AzureBlob"
               InputCreateExamplesV2AzureVNetFlowLog:
@@ -243240,8 +242598,6 @@ paths:
                 $ref: "#/components/examples/UpdateInputExamplesV2AquaSecurityHec"
               UpdateInputExamplesV2AppleUnifiedLogs:
                 $ref: "#/components/examples/UpdateInputExamplesV2AppleUnifiedLogs"
-              UpdateInputExamplesV2Appscope:
-                $ref: "#/components/examples/UpdateInputExamplesV2Appscope"
               UpdateInputExamplesV2AzureBlob:
                 $ref: "#/components/examples/UpdateInputExamplesV2AzureBlob"
               UpdateInputExamplesV2AzureVNetFlowLog:
