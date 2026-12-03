@@ -17,7 +17,7 @@ info:
     - Host (Worker or Edge Node) context: /api/v1/w/{nodeId}
 
     - Search context: /api/v1/m/default_search
-  version: 4.21.1-alpha.1796252847006-778f7eec
+  version: 4.21.1-alpha.1796339208499-928a4645
   contact:
     name: Support
     url: https://portal.support.cribl.io
@@ -69571,6 +69571,369 @@ components:
             Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
             (group-scoped). Variable value overrides 'parquetSchema' at runtime.
       title: OutputScalityS3
+    OutputSpectraBlackpearlS3:
+      type: object
+      required:
+        - type
+        - bucket
+        - stagePath
+        - endpoint
+      properties:
+        id:
+          type: string
+          title: Output ID
+          description: Unique name for this output
+        type:
+          type: string
+          enum:
+            - spectra_blackpearl_s3
+          description: Connector type identifier.
+        pipeline:
+          type: string
+          title: Pipeline
+          description: Pipeline to process data before sending out to this output
+        systemFields:
+          type: array
+          title: System fields
+          description: Fields to automatically add to events, such as cribl_pipe. Supports
+            wildcards.
+          items:
+            type: string
+        environment:
+          type: string
+          title: Environment
+          description: Optionally, enable this config only on a specified Git branch. If
+            empty, will be enabled everywhere.
+        streamtags:
+          type: array
+          title: Tags
+          description: Metadata tags used for categorization and filtering.
+          items:
+            type: string
+        schemaMonitorSettings:
+          $ref: "#/components/schemas/SchemaMonitorSettingsTypeOptional"
+          description: Configuration for Schema Monitor on this Destination.
+        awsAuthenticationMethod:
+          $ref: "#/components/schemas/AuthenticationMethodOptionsSecret"
+          description: Authentication method.
+        reuseConnections:
+          type: boolean
+          title: Reuse connections
+          description: Reuse connections between requests, which can improve performance
+        rejectUnauthorized:
+          type: boolean
+          title: Reject unauthorized certificates
+          description: Reject certificates that cannot be verified against a valid CA,
+            such as self-signed certificates
+        bucket:
+          type: string
+          title: Spectra BlackPearl bucket name
+          description: "Name of the destination Spectra BlackPearl bucket. Must be a JavaScript expression (which can evaluate to a constant value), enclosed in quotes or backticks. Can be evaluated only at initialization time. Example referencing a Global Variable: `myBucket-${C.vars.myVar}`"
+        region:
+          type: string
+          title: Region
+          description: Region where the Spectra BlackPearl bucket is located
+        destPath:
+          type: string
+          title: Key prefix
+          description: "Prefix to prepend to files before uploading. Must be a JavaScript expression (which can evaluate to a constant value), enclosed in quotes or backticks. Can be evaluated only at init time. Example referencing a Global Variable: `myKeyPrefix-${C.vars.myVar}`"
+        maxConcurrentFileParts:
+          type: number
+          title: Concurrent file parts upload limit
+          description: Maximum number of parts to upload in parallel per file. Minimum
+            part size is 5MB.
+          minimum: 1
+          maximum: 10
+        verifyPermissions:
+          type: boolean
+          title: Verify if bucket exists
+          description: Disable if you can access files within the bucket but not the
+            bucket itself
+        maxClosingFilesToBackpressure:
+          type: number
+          title: Staging file limit
+          description: Maximum number of files that can be waiting for upload before
+            backpressure is applied
+          minimum: 10
+          maximum: 4200
+        stagePath:
+          type: string
+          title: Staging location
+          description: Filesystem location in which to buffer files, before compressing
+            and moving to final destination. Use performant and stable storage.
+        addIdToStagePath:
+          type: boolean
+          title: Add output ID
+          description: Add the Output ID value to staging location
+        removeEmptyDirs:
+          type: boolean
+          title: Remove empty staging directories
+          description: Remove empty staging directories after moving files
+        partitionExpr:
+          type: string
+          title: Partitioning expression
+          description: JavaScript expression defining how files are partitioned and
+            organized. Default is date-based. If blank, Stream will fall back to
+            the event's __partition field value – if present – otherwise to each
+            location's root directory.
+        format:
+          $ref: "#/components/schemas/DataFormatOptions"
+          description: Format of the output data
+        baseFileName:
+          type: string
+          title: File name prefix expression
+          description: JavaScript expression to define the output filename prefix (can be
+            constant)
+        fileNameSuffix:
+          type: string
+          title: File name suffix expression
+          description: JavaScript expression to define the output filename suffix (can be
+            constant).  The `__format` variable refers to the value of the `Data
+            format` field (`json` or `raw`).  The `__compression` field refers
+            to the kind of compression being used (`none` or `gzip`).
+        maxFileSizeMB:
+          type: number
+          title: File size limit (MB)
+          description: Maximum uncompressed output file size. Files of this size will be
+            closed and moved to final output location.
+          maximum: 1024
+          minimum: 5
+        maxFileOpenTimeSec:
+          type: number
+          title: File open time limit (sec)
+          description: Maximum amount of time to write to a file. Files open for longer
+            than this will be closed and moved to final output location.
+          minimum: 10
+          maximum: 86400
+        maxFileIdleTimeSec:
+          type: number
+          title: Idle time limit (sec)
+          description: Maximum amount of time to keep inactive files open. Files open for
+            longer than this will be closed and moved to final output location.
+          minimum: 5
+          maximum: 86400
+        maxOpenFiles:
+          type: number
+          title: Open file limit
+          description: Maximum number of files to keep open concurrently. When exceeded,
+            @{product} will close the oldest open files and move them to the
+            final output location.
+          minimum: 10
+          maximum: 2000
+        headerLine:
+          type: string
+          title: Header line
+          description: If set, this line will be written to the beginning of each output
+            file
+        writeHighWaterMark:
+          type: number
+          title: Writing high watermark (KB)
+          description: Buffer size used to write to a file
+          maximum: 4096
+          minimum: 16
+        onBackpressure:
+          $ref: "#/components/schemas/BackpressureBehaviorOptionsBlockDrop"
+          description: How to handle events when all receivers are exerting backpressure
+        deadletterEnabled:
+          type: boolean
+          title: Enable dead-lettering
+          description: If a file fails to move to its final destination after the maximum
+            number of retries, move it to a designated directory to prevent
+            further errors
+        onDiskFullBackpressure:
+          $ref: "#/components/schemas/DiskSpaceProtectionOptions"
+          description: How to handle events when disk space is below the global 'Min free
+            disk space' limit
+        forceCloseOnShutdown:
+          type: boolean
+          title: Force close on shutdown
+          description: Force all staged files to close during an orderly Node shutdown.
+            This triggers immediate upload of in-progress data — regardless of
+            idle time, file age, or size thresholds — to minimize data loss.
+        retrySettings:
+          $ref: "#/components/schemas/RetrySettingsType"
+          description: Retry settings for failed file uploads.
+        orphans:
+          $ref: "#/components/schemas/OrphanFileRecoveryType"
+          description: Orphan file recovery
+        objectACL:
+          $ref: "#/components/schemas/ObjectAclOptions"
+          description: Object ACL to assign to uploaded objects
+        endpoint:
+          type: string
+          title: Spectra BlackPearl endpoint
+          description: "Spectra BlackPearl Object Gateway S3-compatible endpoint URL (example: https://blackpearl.example.com)"
+          pattern: ^https?://.*
+        description:
+          type: string
+          title: Description
+          description: Optional description for this configuration.
+        awsSecret:
+          type: string
+          title: Secret key pair
+          description: Select or create a stored secret that references your access key
+            and secret key
+        compress:
+          $ref: "#/components/schemas/CompressionOptionsHttp"
+          description: Data compression format to apply to HTTP content before it is
+            delivered
+        compressionLevel:
+          $ref: "#/components/schemas/CompressionLevelOptions"
+          description: Compression level to apply before moving files to final destination
+        automaticSchema:
+          type: boolean
+          title: Automatic schema
+          description: Automatically calculate the schema based on the events of each
+            Parquet file generated
+        parquetSchema:
+          type: string
+          title: Parquet schema
+          description: To add a new schema, navigate to Processing > Knowledge > Parquet
+            Schemas
+          minLength: 1
+        parquetVersion:
+          $ref: "#/components/schemas/ParquetVersionOptions"
+          description: Determines which data types are supported and how they are
+            represented
+        parquetDataPageVersion:
+          $ref: "#/components/schemas/DataPageVersionOptions"
+          description: Serialization format of data pages. Note that some reader
+            implementations use Data page V2's attributes to work more
+            efficiently, while others ignore it.
+        parquetRowGroupLength:
+          type: number
+          title: Group row limit
+          description: The number of rows that every group will contain. The final group
+            can contain a smaller number of rows.
+          minimum: 1
+          maximum: 67108864
+        parquetPageSize:
+          type: string
+          title: Page size
+          description: Target memory size for page segments, such as 1MB or 128MB.
+            Generally, lower values improve reading speed, while higher values
+            improve compression.
+          pattern: ^\d+\s*(?:[kK][bB]|[mM][bB]|[gG][bB]|[tT][bB])?$
+        shouldLogInvalidRows:
+          type: boolean
+          title: Log invalid rows
+          description: Log up to 3 rows that @{product} skips due to data mismatch
+        keyValueMetadata:
+          type: array
+          title: Metadata (optional)
+          description: 'The metadata of files the Destination writes will include the
+            properties you add here as key-value pairs. Useful for tagging.
+            Examples: "key":"OCSF Event Class", "value":"9001"'
+          minItems: 0
+          items:
+            $ref: "#/components/schemas/KeyValueMetadataConfOutputFilesystem"
+        enableStatistics:
+          type: boolean
+          title: Write statistics
+          description: Statistics profile an entire file in terms of minimum/maximum
+            values within data, numbers of nulls, etc. You can use Parquet tools
+            to view statistics.
+        enableWritePageIndex:
+          type: boolean
+          title: Write page indexes
+          description: One page index contains statistics for one data page. Parquet
+            readers use statistics to enable page skipping.
+        enablePageChecksum:
+          type: boolean
+          title: Write page checksum
+          description: Parquet tools can use the checksum of a Parquet page to verify data
+            integrity
+        emptyDirCleanupSec:
+          type: number
+          title: Staging cleanup period
+          description: How frequently, in seconds, to clean up empty directories
+          minimum: 10
+          maximum: 86400
+        directoryBatchSize:
+          type: number
+          title: Directory batch size
+          description: Number of directories to process in each batch during cleanup of
+            empty directories. Minimum is 10, maximum is 10000. Higher values
+            may require more memory.
+        deadletterPath:
+          type: string
+          title: Dead-letter location
+          description: Storage location for files that fail to reach their final
+            destination after maximum retries are exceeded
+        maxRetryNum:
+          type: number
+          title: Retry limit
+          description: The maximum number of times a file will attempt to move to its
+            final destination before being dead-lettered
+          minimum: 1
+        __template_streamtags:
+          type: string
+          description: Binds 'streamtags' to a variable for dynamic value resolution. Set
+            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'streamtags' at runtime.
+        __template_bucket:
+          type: string
+          description: Binds 'bucket' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'bucket' at runtime.
+        __template_region:
+          type: string
+          description: Binds 'region' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'region' at runtime.
+        __template_destPath:
+          type: string
+          description: Binds 'destPath' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'destPath' at runtime.
+        __template_partitionExpr:
+          type: string
+          description: Binds 'partitionExpr' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'partitionExpr' at runtime.
+        __template_format:
+          type: string
+          description: Binds 'format' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'format' at runtime.
+        __template_baseFileName:
+          type: string
+          description: Binds 'baseFileName' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'baseFileName' at runtime.
+        __template_fileNameSuffix:
+          type: string
+          description: Binds 'fileNameSuffix' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'fileNameSuffix' at
+            runtime.
+        __template_onBackpressure:
+          type: string
+          description: Binds 'onBackpressure' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'onBackpressure' at
+            runtime.
+        __template_objectACL:
+          type: string
+          description: Binds 'objectACL' to a variable for dynamic value resolution. Set
+            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'objectACL' at runtime.
+        __template_endpoint:
+          type: string
+          description: Binds 'endpoint' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'endpoint' at runtime.
+        __template_compress:
+          type: string
+          description: Binds 'compress' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'compress' at runtime.
+        __template_parquetSchema:
+          type: string
+          description: Binds 'parquetSchema' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'parquetSchema' at runtime.
+      title: OutputSpectraBlackpearlS3
     OutputAkamaiObjectStorageS3:
       type: object
       required:
@@ -77149,6 +77512,352 @@ components:
             Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
             (group-scoped). Variable value overrides 'parquetSchema' at runtime.
       title: OutputHuaweiCloudObsS3
+    OutputOpenTelekomCloudObsS3:
+      type: object
+      required:
+        - type
+        - bucket
+        - stagePath
+        - endpoint
+      properties:
+        id:
+          type: string
+          title: Output ID
+          description: Unique name for this output
+        type:
+          type: string
+          enum:
+            - open_telekom_cloud_obs_s3
+          description: Connector type identifier.
+        pipeline:
+          type: string
+          title: Pipeline
+          description: Pipeline to process data before sending out to this output
+        systemFields:
+          type: array
+          title: System fields
+          description: Fields to automatically add to events, such as cribl_pipe. Supports
+            wildcards.
+          items:
+            type: string
+        environment:
+          type: string
+          title: Environment
+          description: Optionally, enable this config only on a specified Git branch. If
+            empty, will be enabled everywhere.
+        streamtags:
+          type: array
+          title: Tags
+          description: Metadata tags used for categorization and filtering.
+          items:
+            type: string
+        schemaMonitorSettings:
+          $ref: "#/components/schemas/SchemaMonitorSettingsTypeOptional"
+          description: Configuration for Schema Monitor on this Destination.
+        awsAuthenticationMethod:
+          $ref: "#/components/schemas/AuthenticationMethodOptionsSecret"
+          description: Authentication method.
+        reuseConnections:
+          type: boolean
+          title: Reuse connections
+          description: Reuse connections between requests, which can improve performance
+        rejectUnauthorized:
+          type: boolean
+          title: Reject unauthorized certificates
+          description: Reject certificates that cannot be verified against a valid CA,
+            such as self-signed certificates
+        bucket:
+          type: string
+          title: Open Telekom Cloud OBS bucket name
+          description: "Name of the destination Open Telekom Cloud OBS bucket. Must be a JavaScript expression (which can evaluate to a constant value), enclosed in quotes or backticks. Can be evaluated only at initialization time. Example referencing a Global Variable: `myBucket-${C.vars.myVar}`"
+        destPath:
+          type: string
+          title: Key prefix
+          description: "Prefix to prepend to files before uploading. Must be a JavaScript expression (which can evaluate to a constant value), enclosed in quotes or backticks. Can be evaluated only at init time. Example referencing a Global Variable: `myKeyPrefix-${C.vars.myVar}`"
+        maxConcurrentFileParts:
+          type: number
+          title: Concurrent file parts upload limit
+          description: Maximum number of parts to upload in parallel per file. Minimum
+            part size is 5MB.
+          minimum: 1
+          maximum: 10
+        verifyPermissions:
+          type: boolean
+          title: Verify if bucket exists
+          description: Disable if you can access files within the bucket but not the
+            bucket itself
+        maxClosingFilesToBackpressure:
+          type: number
+          title: Staging file limit
+          description: Maximum number of files that can be waiting for upload before
+            backpressure is applied
+          minimum: 10
+          maximum: 4200
+        stagePath:
+          type: string
+          title: Staging location
+          description: Filesystem location in which to buffer files, before compressing
+            and moving to final destination. Use performant and stable storage.
+        addIdToStagePath:
+          type: boolean
+          title: Add output ID
+          description: Add the Output ID value to staging location
+        removeEmptyDirs:
+          type: boolean
+          title: Remove empty staging directories
+          description: Remove empty staging directories after moving files
+        partitionExpr:
+          type: string
+          title: Partitioning expression
+          description: JavaScript expression defining how files are partitioned and
+            organized. Default is date-based. If blank, Stream will fall back to
+            the event's __partition field value – if present – otherwise to each
+            location's root directory.
+        format:
+          $ref: "#/components/schemas/DataFormatOptions"
+          description: Format of the output data
+        baseFileName:
+          type: string
+          title: File name prefix expression
+          description: JavaScript expression to define the output filename prefix (can be
+            constant)
+        fileNameSuffix:
+          type: string
+          title: File name suffix expression
+          description: JavaScript expression to define the output filename suffix (can be
+            constant).  The `__format` variable refers to the value of the `Data
+            format` field (`json` or `raw`).  The `__compression` field refers
+            to the kind of compression being used (`none` or `gzip`).
+        maxFileSizeMB:
+          type: number
+          title: File size limit (MB)
+          description: Maximum uncompressed output file size. Files of this size will be
+            closed and moved to final output location.
+          maximum: 1024
+          minimum: 5
+        maxFileOpenTimeSec:
+          type: number
+          title: File open time limit (sec)
+          description: Maximum amount of time to write to a file. Files open for longer
+            than this will be closed and moved to final output location.
+          minimum: 10
+          maximum: 86400
+        maxFileIdleTimeSec:
+          type: number
+          title: Idle time limit (sec)
+          description: Maximum amount of time to keep inactive files open. Files open for
+            longer than this will be closed and moved to final output location.
+          minimum: 5
+          maximum: 86400
+        maxOpenFiles:
+          type: number
+          title: Open file limit
+          description: Maximum number of files to keep open concurrently. When exceeded,
+            @{product} will close the oldest open files and move them to the
+            final output location.
+          minimum: 10
+          maximum: 2000
+        headerLine:
+          type: string
+          title: Header line
+          description: If set, this line will be written to the beginning of each output
+            file
+        writeHighWaterMark:
+          type: number
+          title: Writing high watermark (KB)
+          description: Buffer size used to write to a file
+          maximum: 4096
+          minimum: 16
+        onBackpressure:
+          $ref: "#/components/schemas/BackpressureBehaviorOptionsBlockDrop"
+          description: How to handle events when all receivers are exerting backpressure
+        deadletterEnabled:
+          type: boolean
+          title: Enable dead-lettering
+          description: If a file fails to move to its final destination after the maximum
+            number of retries, move it to a designated directory to prevent
+            further errors
+        onDiskFullBackpressure:
+          $ref: "#/components/schemas/DiskSpaceProtectionOptions"
+          description: How to handle events when disk space is below the global 'Min free
+            disk space' limit
+        forceCloseOnShutdown:
+          type: boolean
+          title: Force close on shutdown
+          description: Force all staged files to close during an orderly Node shutdown.
+            This triggers immediate upload of in-progress data — regardless of
+            idle time, file age, or size thresholds — to minimize data loss.
+        retrySettings:
+          $ref: "#/components/schemas/RetrySettingsType"
+          description: Retry settings for failed file uploads.
+        orphans:
+          $ref: "#/components/schemas/OrphanFileRecoveryType"
+          description: Orphan file recovery
+        endpoint:
+          type: string
+          title: Open Telekom Cloud OBS endpoint
+          description: "Open Telekom Cloud OBS S3-compatible endpoint URL for the region where the bucket is located (example: https://obs.eu-de.otc.t-systems.com)"
+          pattern: ^https?://.*
+        description:
+          type: string
+          title: Description
+          description: Optional description for this configuration.
+        awsSecret:
+          type: string
+          title: Secret key pair
+          description: Select or create a stored secret that references your access key
+            and secret key
+        compress:
+          $ref: "#/components/schemas/CompressionOptionsHttp"
+          description: Data compression format to apply to HTTP content before it is
+            delivered
+        compressionLevel:
+          $ref: "#/components/schemas/CompressionLevelOptions"
+          description: Compression level to apply before moving files to final destination
+        automaticSchema:
+          type: boolean
+          title: Automatic schema
+          description: Automatically calculate the schema based on the events of each
+            Parquet file generated
+        parquetSchema:
+          type: string
+          title: Parquet schema
+          description: To add a new schema, navigate to Processing > Knowledge > Parquet
+            Schemas
+          minLength: 1
+        parquetVersion:
+          $ref: "#/components/schemas/ParquetVersionOptions"
+          description: Determines which data types are supported and how they are
+            represented
+        parquetDataPageVersion:
+          $ref: "#/components/schemas/DataPageVersionOptions"
+          description: Serialization format of data pages. Note that some reader
+            implementations use Data page V2's attributes to work more
+            efficiently, while others ignore it.
+        parquetRowGroupLength:
+          type: number
+          title: Group row limit
+          description: The number of rows that every group will contain. The final group
+            can contain a smaller number of rows.
+          minimum: 1
+          maximum: 67108864
+        parquetPageSize:
+          type: string
+          title: Page size
+          description: Target memory size for page segments, such as 1MB or 128MB.
+            Generally, lower values improve reading speed, while higher values
+            improve compression.
+          pattern: ^\d+\s*(?:[kK][bB]|[mM][bB]|[gG][bB]|[tT][bB])?$
+        shouldLogInvalidRows:
+          type: boolean
+          title: Log invalid rows
+          description: Log up to 3 rows that @{product} skips due to data mismatch
+        keyValueMetadata:
+          type: array
+          title: Metadata (optional)
+          description: 'The metadata of files the Destination writes will include the
+            properties you add here as key-value pairs. Useful for tagging.
+            Examples: "key":"OCSF Event Class", "value":"9001"'
+          minItems: 0
+          items:
+            $ref: "#/components/schemas/KeyValueMetadataConfOutputFilesystem"
+        enableStatistics:
+          type: boolean
+          title: Write statistics
+          description: Statistics profile an entire file in terms of minimum/maximum
+            values within data, numbers of nulls, etc. You can use Parquet tools
+            to view statistics.
+        enableWritePageIndex:
+          type: boolean
+          title: Write page indexes
+          description: One page index contains statistics for one data page. Parquet
+            readers use statistics to enable page skipping.
+        enablePageChecksum:
+          type: boolean
+          title: Write page checksum
+          description: Parquet tools can use the checksum of a Parquet page to verify data
+            integrity
+        emptyDirCleanupSec:
+          type: number
+          title: Staging cleanup period
+          description: How frequently, in seconds, to clean up empty directories
+          minimum: 10
+          maximum: 86400
+        directoryBatchSize:
+          type: number
+          title: Directory batch size
+          description: Number of directories to process in each batch during cleanup of
+            empty directories. Minimum is 10, maximum is 10000. Higher values
+            may require more memory.
+        deadletterPath:
+          type: string
+          title: Dead-letter location
+          description: Storage location for files that fail to reach their final
+            destination after maximum retries are exceeded
+        maxRetryNum:
+          type: number
+          title: Retry limit
+          description: The maximum number of times a file will attempt to move to its
+            final destination before being dead-lettered
+          minimum: 1
+        __template_streamtags:
+          type: string
+          description: Binds 'streamtags' to a variable for dynamic value resolution. Set
+            to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'streamtags' at runtime.
+        __template_bucket:
+          type: string
+          description: Binds 'bucket' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'bucket' at runtime.
+        __template_destPath:
+          type: string
+          description: Binds 'destPath' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'destPath' at runtime.
+        __template_partitionExpr:
+          type: string
+          description: Binds 'partitionExpr' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'partitionExpr' at runtime.
+        __template_format:
+          type: string
+          description: Binds 'format' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'format' at runtime.
+        __template_baseFileName:
+          type: string
+          description: Binds 'baseFileName' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'baseFileName' at runtime.
+        __template_fileNameSuffix:
+          type: string
+          description: Binds 'fileNameSuffix' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'fileNameSuffix' at
+            runtime.
+        __template_onBackpressure:
+          type: string
+          description: Binds 'onBackpressure' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'onBackpressure' at
+            runtime.
+        __template_endpoint:
+          type: string
+          description: Binds 'endpoint' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'endpoint' at runtime.
+        __template_compress:
+          type: string
+          description: Binds 'compress' to a variable for dynamic value resolution. Set to
+            variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'compress' at runtime.
+        __template_parquetSchema:
+          type: string
+          description: Binds 'parquetSchema' to a variable for dynamic value resolution.
+            Set to variable ID (pack-scoped) or 'cribl.'/'edge.' prefixed ID
+            (group-scoped). Variable value overrides 'parquetSchema' at runtime.
+      title: OutputOpenTelekomCloudObsS3
     OutputCubbitS3:
       type: object
       required:
@@ -82645,6 +83354,7 @@ components:
         - $ref: "#/components/schemas/OutputSeagateLyveCloudS3"
         - $ref: "#/components/schemas/OutputCloudianS3"
         - $ref: "#/components/schemas/OutputScalityS3"
+        - $ref: "#/components/schemas/OutputSpectraBlackpearlS3"
         - $ref: "#/components/schemas/OutputAkamaiObjectStorageS3"
         - $ref: "#/components/schemas/OutputAlibabaCloudS3"
         - $ref: "#/components/schemas/OutputExoscaleSosS3"
@@ -82667,6 +83377,7 @@ components:
         - $ref: "#/components/schemas/OutputVastS3"
         - $ref: "#/components/schemas/OutputQuantumActivescaleS3"
         - $ref: "#/components/schemas/OutputHuaweiCloudObsS3"
+        - $ref: "#/components/schemas/OutputOpenTelekomCloudObsS3"
         - $ref: "#/components/schemas/OutputCubbitS3"
         - $ref: "#/components/schemas/OutputIdriveE2S3"
         - $ref: "#/components/schemas/OutputHpeAlletraStorageMpX10000S3"
@@ -82772,6 +83483,7 @@ components:
           seagate_lyve_cloud_s3: "#/components/schemas/OutputSeagateLyveCloudS3"
           cloudian_s3: "#/components/schemas/OutputCloudianS3"
           scality_s3: "#/components/schemas/OutputScalityS3"
+          spectra_blackpearl_s3: "#/components/schemas/OutputSpectraBlackpearlS3"
           akamai_object_storage_s3: "#/components/schemas/OutputAkamaiObjectStorageS3"
           alibaba_cloud_s3: "#/components/schemas/OutputAlibabaCloudS3"
           exoscale_sos_s3: "#/components/schemas/OutputExoscaleSosS3"
@@ -82794,6 +83506,7 @@ components:
           vast_s3: "#/components/schemas/OutputVastS3"
           quantum_activescale_s3: "#/components/schemas/OutputQuantumActivescaleS3"
           huawei_cloud_obs_s3: "#/components/schemas/OutputHuaweiCloudObsS3"
+          open_telekom_cloud_obs_s3: "#/components/schemas/OutputOpenTelekomCloudObsS3"
           cubbit_s3: "#/components/schemas/OutputCubbitS3"
           idrive_e2_s3: "#/components/schemas/OutputIdriveE2S3"
           hpe_alletra_storage_mp_x10000_s3: "#/components/schemas/OutputHpeAlletraStorageMpX10000S3"
@@ -82928,6 +83641,7 @@ components:
         - seagate_lyve_cloud_s3
         - cloudian_s3
         - scality_s3
+        - spectra_blackpearl_s3
         - akamai_object_storage_s3
         - netapp_storagegrid_s3
         - alibaba_cloud_s3
@@ -82966,6 +83680,7 @@ components:
         - fujitsu_eternus_s3
         - datacore_swarm_s3
         - xsky_xeos_s3
+        - open_telekom_cloud_obs_s3
       title: DestinationType
       x-speakeasy-unknown-values: allow
     PaginatedOutputResponse:
@@ -95676,6 +96391,15 @@ components:
         endpoint: https://s3.hyperstore.example.com
         stagePath: /tmp/staging
       description: Example request body for creating a Cloudian Destination.
+    OutputCreateExamplesspectraBlackpearlS3:
+      summary: Spectra BlackPearl
+      value:
+        id: spectra-blackpearl-s3-output
+        type: spectra_blackpearl_s3
+        bucket: my-bucket
+        endpoint: https://blackpearl.example.com
+        stagePath: /tmp/staging
+      description: Example request body for creating a Spectra BlackPearl Destination.
     OutputCreateExamplesscalityS3:
       summary: Scality
       value:
@@ -95793,6 +96517,15 @@ components:
         endpoint: https://obs.ap-southeast-1.myhuaweicloud.com
         stagePath: /tmp/staging
       description: Example request body for creating a Huawei Cloud OBS Destination.
+    OutputCreateExamplesopenTelekomCloudObsS3:
+      summary: Open Telekom Cloud OBS
+      value:
+        id: open-telekom-cloud-obs-output
+        type: open_telekom_cloud_obs_s3
+        bucket: my-bucket
+        endpoint: https://obs.eu-de.otc.t-systems.com
+        stagePath: /tmp/staging
+      description: Example request body for creating a Open Telekom Cloud OBS Destination.
     OutputCreateExamplesovhcloudObjectStorageS3:
       summary: OVHcloud Object Storage
       value:
@@ -97084,6 +97817,18 @@ components:
         Destination.<br/><br/>The request body must include a complete
         representation of the Destination that you want to update. This endpoint
         does not support partial updates.
+    UpdateOutputExamplesspectraBlackpearlS3:
+      summary: Spectra BlackPearl
+      value:
+        id: spectra-blackpearl-s3-output
+        type: spectra_blackpearl_s3
+        bucket: my-bucket
+        endpoint: https://blackpearl.example.com
+        stagePath: /tmp/staging
+      description: Example request body for updating a Spectra BlackPearl
+        Destination.<br/><br/>The request body must include a complete
+        representation of the Destination that you want to update. This endpoint
+        does not support partial updates.
     UpdateOutputExamplesscalityS3:
       summary: Scality
       value:
@@ -97237,6 +97982,18 @@ components:
         endpoint: https://obs.ap-southeast-1.myhuaweicloud.com
         stagePath: /tmp/staging
       description: Example request body for updating a Huawei Cloud OBS
+        Destination.<br/><br/>The request body must include a complete
+        representation of the Destination that you want to update. This endpoint
+        does not support partial updates.
+    UpdateOutputExamplesopenTelekomCloudObsS3:
+      summary: Open Telekom Cloud OBS
+      value:
+        id: open-telekom-cloud-obs-output
+        type: open_telekom_cloud_obs_s3
+        bucket: my-bucket
+        endpoint: https://obs.eu-de.otc.t-systems.com
+        stagePath: /tmp/staging
+      description: Example request body for updating a Open Telekom Cloud OBS
         Destination.<br/><br/>The request body must include a complete
         representation of the Destination that you want to update. This endpoint
         does not support partial updates.
@@ -105983,6 +106740,8 @@ paths:
                 $ref: "#/components/examples/OutputCreateExamplesXskyXeosS3"
               OutputCreateExamplescloudianS3:
                 $ref: "#/components/examples/OutputCreateExamplescloudianS3"
+              OutputCreateExamplesspectraBlackpearlS3:
+                $ref: "#/components/examples/OutputCreateExamplesspectraBlackpearlS3"
               OutputCreateExamplesscalityS3:
                 $ref: "#/components/examples/OutputCreateExamplesscalityS3"
               OutputCreateExamplesakamaiObjectStorageS3:
@@ -106009,6 +106768,8 @@ paths:
                 $ref: "#/components/examples/OutputCreateExamplestencentCloudCosS3"
               OutputCreateExampleshuaweiCloudObsS3:
                 $ref: "#/components/examples/OutputCreateExampleshuaweiCloudObsS3"
+              OutputCreateExamplesopenTelekomCloudObsS3:
+                $ref: "#/components/examples/OutputCreateExamplesopenTelekomCloudObsS3"
               OutputCreateExamplesovhcloudObjectStorageS3:
                 $ref: "#/components/examples/OutputCreateExamplesovhcloudObjectStorageS3"
               OutputCreateExamplesscalewayObjectStorageS3:
@@ -106390,6 +107151,8 @@ paths:
                 $ref: "#/components/examples/UpdateOutputExamplesXskyXeosS3"
               UpdateOutputExamplescloudianS3:
                 $ref: "#/components/examples/UpdateOutputExamplescloudianS3"
+              UpdateOutputExamplesspectraBlackpearlS3:
+                $ref: "#/components/examples/UpdateOutputExamplesspectraBlackpearlS3"
               UpdateOutputExamplesscalityS3:
                 $ref: "#/components/examples/UpdateOutputExamplesscalityS3"
               UpdateOutputExamplesakamaiObjectStorageS3:
@@ -106416,6 +107179,8 @@ paths:
                 $ref: "#/components/examples/UpdateOutputExamplestencentCloudCosS3"
               UpdateOutputExampleshuaweiCloudObsS3:
                 $ref: "#/components/examples/UpdateOutputExampleshuaweiCloudObsS3"
+              UpdateOutputExamplesopenTelekomCloudObsS3:
+                $ref: "#/components/examples/UpdateOutputExamplesopenTelekomCloudObsS3"
               UpdateOutputExamplesovhcloudObjectStorageS3:
                 $ref: "#/components/examples/UpdateOutputExamplesovhcloudObjectStorageS3"
               UpdateOutputExamplesscalewayObjectStorageS3:
@@ -111687,6 +112452,8 @@ paths:
                 $ref: "#/components/examples/OutputCreateExamplesXskyXeosS3"
               OutputCreateExamplescloudianS3:
                 $ref: "#/components/examples/OutputCreateExamplescloudianS3"
+              OutputCreateExamplesspectraBlackpearlS3:
+                $ref: "#/components/examples/OutputCreateExamplesspectraBlackpearlS3"
               OutputCreateExamplesscalityS3:
                 $ref: "#/components/examples/OutputCreateExamplesscalityS3"
               OutputCreateExamplesakamaiObjectStorageS3:
@@ -111713,6 +112480,8 @@ paths:
                 $ref: "#/components/examples/OutputCreateExamplestencentCloudCosS3"
               OutputCreateExampleshuaweiCloudObsS3:
                 $ref: "#/components/examples/OutputCreateExampleshuaweiCloudObsS3"
+              OutputCreateExamplesopenTelekomCloudObsS3:
+                $ref: "#/components/examples/OutputCreateExamplesopenTelekomCloudObsS3"
               OutputCreateExamplesovhcloudObjectStorageS3:
                 $ref: "#/components/examples/OutputCreateExamplesovhcloudObjectStorageS3"
               OutputCreateExamplesscalewayObjectStorageS3:
@@ -112081,6 +112850,8 @@ paths:
                 $ref: "#/components/examples/UpdateOutputExamplesXskyXeosS3"
               UpdateOutputExamplescloudianS3:
                 $ref: "#/components/examples/UpdateOutputExamplescloudianS3"
+              UpdateOutputExamplesspectraBlackpearlS3:
+                $ref: "#/components/examples/UpdateOutputExamplesspectraBlackpearlS3"
               UpdateOutputExamplesscalityS3:
                 $ref: "#/components/examples/UpdateOutputExamplesscalityS3"
               UpdateOutputExamplesakamaiObjectStorageS3:
@@ -112107,6 +112878,8 @@ paths:
                 $ref: "#/components/examples/UpdateOutputExamplestencentCloudCosS3"
               UpdateOutputExampleshuaweiCloudObsS3:
                 $ref: "#/components/examples/UpdateOutputExampleshuaweiCloudObsS3"
+              UpdateOutputExamplesopenTelekomCloudObsS3:
+                $ref: "#/components/examples/UpdateOutputExamplesopenTelekomCloudObsS3"
               UpdateOutputExamplesovhcloudObjectStorageS3:
                 $ref: "#/components/examples/UpdateOutputExamplesovhcloudObjectStorageS3"
               UpdateOutputExamplesscalewayObjectStorageS3:
