@@ -227,8 +227,9 @@ paths:
           required: true
           in: query
           description: "Inclusive start of the query date range in ISO 8601 format. Must
-            be before endingBefore. Minimum range is 1 day. Maximum range
-            depends on window: 6 months for daily, 7 years for monthly."
+            be before <code>endingBefore</code>. Minimum range is 1 day. Maximum
+            range depends on <code>window</code>: 6 months for
+            <code>daily</code>, 7 years for <code>monthly</code>."
           schema:
             format: date-time
             example: 2025-05-01T00:00:00.000Z
@@ -237,8 +238,9 @@ paths:
           required: true
           in: query
           description: "Exclusive end of the query date range in ISO 8601 format. Must be
-            after startingOn. Minimum range is 1 day. Maximum range depends on
-            window: 6 months for daily, 7 years for monthly."
+            after <code>startingOn</code>. Minimum range is 1 day. Maximum range
+            depends on <code>window</code>: 6 months for <code>daily</code>, 7
+            years for <code>monthly</code>."
           schema:
             format: date-time
             example: 2025-06-01T00:00:00.000Z
@@ -247,8 +249,8 @@ paths:
           required: true
           in: query
           description: "Aggregation granularity for credit utilization data. Determines
-            the maximum allowed date range: up to 6 months for daily, up to 7
-            years for monthly."
+            the maximum allowed date range: up to 6 months for
+            <code>daily</code>, 7 years for <code>monthly</code>."
           schema:
             $ref: "#/components/schemas/BillingWindow"
       responses:
@@ -285,8 +287,9 @@ paths:
           required: true
           in: query
           description: "Inclusive start of the query date range in ISO 8601 format. Must
-            be before endingBefore. Minimum range is 1 day. Maximum range
-            depends on window: 6 months for daily, 7 years for monthly."
+            be before <code>endingBefore</code>. Minimum range is 1 day. Maximum
+            range depends on <code>window</code>: 6 months for
+            <code>daily</code>, 7 years for <code>monthly</code>."
           schema:
             format: date-time
             example: 2025-05-01T00:00:00.000Z
@@ -295,8 +298,9 @@ paths:
           required: true
           in: query
           description: "Exclusive end of the query date range in ISO 8601 format. Must be
-            after startingOn. Minimum range is 1 day. Maximum range depends on
-            window: 6 months for daily, 7 years for monthly."
+            after <code>startingOn</code>. Minimum range is 1 day. Maximum range
+            depends on <code>window</code>: 6 months for <code>daily</code>, 7
+            years for <code>monthly</code>."
           schema:
             format: date-time
             example: 2025-06-01T00:00:00.000Z
@@ -305,10 +309,43 @@ paths:
           required: true
           in: query
           description: "Aggregation granularity for timeseries data. Determines the
-            maximum allowed date range: up to 6 months for daily, up to 7 years
-            for monthly."
+            maximum allowed date range: up to 6 months for <code>daily</code>, 7
+            years for <code>monthly</code>."
           schema:
             $ref: "#/components/schemas/BillingWindow"
+        - name: groupBy
+          required: false
+          in: query
+          description: The <code>dimension</code> grouping to use in the response instead
+            of the default product-based grouping. Set to <code>workspace</code>
+            to list credit consumption by Workspace. The <code>credits</code>
+            value may not be equal to the total of the Workspace dimensions
+            because some credits cannot be attributed to a Workspace. Use with
+            <code>workspaceIds</code> to limit the results to specific
+            Workspaces.
+          schema:
+            $ref: "#/components/schemas/WorkspaceGrouping"
+        - name: workspaceIds
+          required: false
+          in: query
+          description: The Workspaces to include in the <code>dimension</code> grouping in
+            the response. Requires <code>groupBy=workspace</code>. Specify up to
+            100 Workspaces by <code>id</code> (for example,
+            <code>workspaceIds=ws_1&workspaceIds=ws_2</code>). Omit and use only
+            <code>groupBy</code> to include all Workspaces. When set, the
+            <code>credits</code> value includes only the specified Workspaces.
+            If a specified Workspace has no credit consumption in a window, it
+            has no dimension entry for that window.
+          schema:
+            minItems: 1
+            maxItems: 100
+            uniqueItems: true
+            example:
+              - ws_1
+              - ws_2
+            type: array
+            items:
+              type: string
       responses:
         "200":
           description: Credits timeseries data.
@@ -339,6 +376,36 @@ paths:
           description: The <code>id</code> of the Organization.
           schema:
             type: string
+        - name: includeWorkspaces
+          required: false
+          in: query
+          description: Set to <code>true</code> to include per-Workspace credit
+            consumption in the response. Otherwise, <code>false</code>
+            (default).
+          schema:
+            example: true
+            type: boolean
+        - name: offset
+          required: false
+          in: query
+          description: "Starting point from which to retrieve Workspaces for this request.
+            Use with  <code>limit</code> to paginate the response into
+            manageable batches. Requires <code>includeWorkspaces=true</code>. "
+          schema:
+            minimum: 0
+            example: 0
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          description: "Maximum number of Workspaces to return in the response for this
+            request. Use with  <code>offset</code> to paginate the response into
+            manageable batches. Requires <code>includeWorkspaces=true</code>. "
+          schema:
+            minimum: 1
+            maximum: 100
+            example: 10
+            type: integer
       responses:
         "200":
           description: Credit balance and consumption totals.
@@ -1009,6 +1076,11 @@ components:
       required:
         - items
         - count
+    WorkspaceGrouping:
+      type: string
+      enum:
+        - workspace
+      x-speakeasy-unknown-values: allow
     CreditsStatsContractSchema:
       type: object
       properties:
@@ -1025,6 +1097,117 @@ components:
           example: 2026-08-02T00:00:00.000Z
       required:
         - startDate
+    WorkspaceCreditsBreakdownItemSchema:
+      type: object
+      properties:
+        date:
+          format: date-time
+          type: string
+          description: Date when the <code>credits</code> were consumed, in ISO 8601 format.
+          example: 2025-11-01T00:00:00.000Z
+        credits:
+          type: number
+          description: Number of credits that the Workspace consumed on <code>date</code>.
+          example: 42150.5
+      required:
+        - date
+        - credits
+    WorkspaceTrendDirection:
+      type: string
+      enum:
+        - increasing
+        - decreasing
+        - stable
+      description: Direction of the credit consumption trend for the Workspace between
+        the last two completed calendar months of the current contract.
+      x-speakeasy-unknown-values: allow
+    WorkspaceTrendSchema:
+      type: object
+      properties:
+        direction:
+          description: Direction of the credit consumption trend for the Workspace between
+            the last two completed calendar months of the current contract.
+          example: increasing
+          allOf:
+            - $ref: "#/components/schemas/WorkspaceTrendDirection"
+        percentageChange:
+          type: number
+          description: Percentage change in credit consumption for the Workspace between
+            the last two completed calendar months of the current contract. For
+            example, <code>50</code> means a 50% increase, and <code>-25</code>
+            means a 25% decrease. Changes greater than 999% are reported as
+            <code>999</code> or <code>-999</code> and set
+            <code>extremeThresholdReached</code> to <code>true</code>. If the
+            earlier month had no credit consumption, the value is
+            <code>0</code>. Omitted when the current contract has fewer than two
+            completed calendar months.
+          example: 12.5
+        extremeThresholdReached:
+          type: boolean
+          description: Set to <code>true</code> if the percentage change between the last
+            two completed calendar months was greater than 999% in either
+            direction. Otherwise, omitted.
+      required:
+        - direction
+    WorkspaceConsumptionSchema:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+          description: The <code>id</code> of the Workspace.
+          example: ws_1
+        monthlyAverageCredits:
+          type: number
+          description: Average credits consumed by the Workspace per calendar month over
+            the current contract period. If the contract started mid-month, the
+            partial first month counts as one full month in the average. The
+            credits for the partial month are not prorated.
+          example: 42150.5
+        thisCalendarMonthCredits:
+          type: number
+          description: Credits consumed by the Workspace in the current calendar month,
+            from the start of the month (UTC) up to the latest available data.
+          example: 147722.92
+        trailingCreditsBreakdown:
+          description: Daily credits consumed by the Workspace over the trailing 30 days,
+            ending today (UTC). The 30 days do not align with calendar months
+            and might span two calendar months. Includes credits consumed during
+            the current contract only. Omitted unless the current contract was
+            in effect on the first day of the trailing 30 days.
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkspaceCreditsBreakdownItemSchema"
+        trend:
+          description: Month-over-month trend of credit consumption for the Workspace,
+            comparing the last two completed calendar months of the current
+            contract. Omitted when the current contract has fewer than two
+            completed calendar months.
+          allOf:
+            - $ref: "#/components/schemas/WorkspaceTrendSchema"
+      required:
+        - workspaceId
+        - monthlyAverageCredits
+        - thisCalendarMonthCredits
+    WorkspaceConsumptionSectionSchema:
+      type: object
+      properties:
+        items:
+          description: Per-Workspace credit consumption entries for the current contract
+            period. Includes only Workspaces that appear in the billing data for
+            the current contract. Consumption from before the current contract
+            is not attributed to any Workspace.
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkspaceConsumptionSchema"
+        total:
+          type: integer
+          description: Total number of matching Workspaces. Paginate with
+            <code>limit</code> and <code>offset</code> to retrieve every
+            matching Workspace.
+          example: 12
+      required:
+        - items
+        - total
     CreditsStatsResponseDTO:
       type: object
       properties:
@@ -1046,6 +1229,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CreditsStatsContractSchema"
+        workspaces:
+          description: Per-Workspace credit consumption for the Organization. Omitted
+            unless <code>includeWorkspaces=true</code>.
+          allOf:
+            - $ref: "#/components/schemas/WorkspaceConsumptionSectionSchema"
       required:
         - totalCreditsRemaining
         - totalCreditsUsed
