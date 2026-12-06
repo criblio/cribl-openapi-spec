@@ -17,7 +17,7 @@ info:
     - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
     - Search context: /api/v2/m/default_search
-  version: 4.22.0-alpha.1796512161582-d10a7d3f
+  version: 4.22.0-alpha.1796598559504-1dd08de2
   contact:
     name: Support
     url: https://portal.support.cribl.io
@@ -84620,6 +84620,7 @@ components:
         - insights-apps
         - datasets
         - dataset-providers
+        - dataset-views
         - projects
         - dashboards
         - macros
@@ -86528,6 +86529,9 @@ components:
           description: If true, the child fleet has a local overlay on an inherited
             entity. Omitted when inherited and unmodified, or when local and not
             inherited. Display-only; never persisted.
+        authType:
+          $ref: "#/components/schemas/AuthTypeOptionsPackInstallInfo"
+          description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
         author:
           type: string
           description: Name or identifier of the Pack author.
@@ -86567,6 +86571,11 @@ components:
         outputs:
           type: number
           description: Number of Destinations configured within the Pack.
+        secret:
+          type: string
+          description: Id of the global secret used to authenticate to the Pack's source,
+            as <code>folderId/secretId</code>. Absent when the source needs no
+            authentication, or embeds its own credentials.
         settings:
           type: object
           additionalProperties: true
@@ -86623,6 +86632,19 @@ components:
         source:
           type: string
           description: "Where to install the Pack from: an uploaded Pack source, a direct URL to a .crbl file, or a Git repository URL. Leave empty to create an empty Pack."
+        secret:
+          type: string
+          description: Global secret used to authenticate to the Pack source, given as
+            folderId/secretId. Only a global secret shared with this Worker
+            Group or Edge Fleet can be used. Leave empty for a public source, or
+            for a source URL that already includes credentials.
+        authType:
+          type: string
+          enum:
+            - basic
+            - bearer
+          description: "How to present the secret: basic sends a username and password secret as HTTP Basic, bearer sends a text secret as a bearer token. Required whenever a secret is set. A Git source accepts basic only."
+          x-speakeasy-unknown-values: allow
         tags:
           type: object
           description: Categorization tags for the Pack.
@@ -86680,6 +86702,9 @@ components:
           description: If true, the child fleet has a local overlay on an inherited
             entity. Omitted when inherited and unmodified, or when local and not
             inherited. Display-only; never persisted.
+        authType:
+          $ref: "#/components/schemas/AuthTypeOptionsPackInstallInfo"
+          description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
         author:
           type: string
           description: Name or identifier of the Pack author.
@@ -86719,6 +86744,11 @@ components:
         outputs:
           type: number
           description: Number of Destinations configured within the Pack.
+        secret:
+          type: string
+          description: Id of the global secret used to authenticate to the Pack's source,
+            as <code>folderId/secretId</code>. Absent when the source needs no
+            authentication, or embeds its own credentials.
         settings:
           type: object
           additionalProperties: true
@@ -86770,10 +86800,27 @@ components:
           description: If <code>true</code> or omitted, allow the Pack to use custom
             JavaScript functions. If <code>false</code>, reject Packs that use
             custom JavaScript functions.
+        authType:
+          type: string
+          enum:
+            - basic
+            - bearer
+          description: "Scheme to present <code>secret</code> with, and so which secret to accept: <code>basic</code> sends HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> sends a bearer token from a <code>text</code> secret. Required whenever <code>secret</code> is given, and rejected without it. A <code>git+</code> source accepts <code>basic</code> only."
+          x-speakeasy-unknown-values: allow
         minor:
           type: boolean
           description: If <code>true</code>, allow the upgrade to install a minor
             (non-breaking) version. Otherwise, <code>false</code>.
+        secret:
+          type: string
+          description: Id of the global secret to authenticate to the Pack's source with,
+            as <code>folderId/secretId</code>. Only a global secret shared with
+            this Worker Group or Edge Fleet can be used. Omit it, together with
+            <code>authType</code>, to keep the secret the Pack was installed
+            with; send an empty string to stop using one. Required together with
+            <code>authType</code>. Not kept when the upgraded source is not
+            fetched remotely — an uploaded or local <code>.crbl</code> file —
+            since that source presents no credential.
         source:
           type: string
           description: Source of the upgraded Pack. Use the <code>source</code> value
@@ -225483,6 +225530,13 @@ components:
         - STANDARD_IA
       description: Storage class used for objects written to the Dataset.
       x-speakeasy-unknown-values: allow
+    AuthTypeOptionsPackInstallInfo:
+      type: string
+      enum:
+        - basic
+        - bearer
+      description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
+      x-speakeasy-unknown-values: allow
     SslTypeSystemSettingsConfApi:
       type: object
       properties:
@@ -241940,6 +241994,14 @@ paths:
               description: The canonical URL of the newly created resource.
               schema:
                 type: string
+        "400":
+          description: Failed validation or malformed input — for example, only one of
+            <code>secret</code> and <code>authType</code> was given,
+            <code>authType</code> is not <code>basic</code> or
+            <code>bearer</code>, <code>secret</code> is not a global
+            <code>folderId/secretId</code> secret shared with this Worker Group
+            or Edge Fleet or does not match <code>authType</code>, or a
+            <code>git+</code> source was given <code>bearer</code>.
         "401":
           description: Authentication failed (missing or invalid credentials or Bearer
             token).
@@ -242261,6 +242323,14 @@ paths:
               examples:
                 PackUpgradeResponseExamplesUpgraded:
                   $ref: "#/components/examples/PackUpgradeResponseExamplesUpgraded"
+        "400":
+          description: Failed validation or malformed input — for example, only one of
+            <code>secret</code> and <code>authType</code> was given,
+            <code>authType</code> is not <code>basic</code> or
+            <code>bearer</code>, <code>secret</code> is not a global
+            <code>folderId/secretId</code> secret shared with this Worker Group
+            or Edge Fleet or does not match <code>authType</code>, or a
+            <code>git+</code> source was given <code>bearer</code>.
         "401":
           description: Authentication failed (missing or invalid credentials or Bearer
             token).
@@ -243179,7 +243249,7 @@ paths:
       x-cribl-api-context:
         - leader
       summary: Update a Worker Group, Outpost Group, or Edge Fleet
-      description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code>.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+      description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
       responses:
         "200":
           description: The updated ConfigGroup object.
@@ -243210,17 +243280,19 @@ paths:
                     status: error
                     message: Authentication failed (missing or invalid credentials or Bearer token).
         "403":
-          description: Not authorized or licensed to perform this action.
-          content:
-            text/plain:
-              schema:
-                type: string
+          description: Operation forbidden — This Worker Group size is not available for
+            the organization.
+        "409":
+          description: "Request conflicts with current resource state — Cribl.Cloud cannot change the Worker Group size yet: another infrastructure change for it is in progress, it is not yet known to Cribl.Cloud, or infrastructure updates are blocked for the organization."
         "500":
           description: Unexpected server error.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "503":
+          description: Cribl.Cloud is unreachable or could not change the Worker Group
+            size. Retry the request.
       requestBody:
         description: ConfigGroup object.
         required: true
