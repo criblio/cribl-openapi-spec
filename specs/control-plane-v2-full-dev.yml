@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.22.0-alpha.1796512256424-d10a7d3f
+    version: 4.22.0-alpha.1796598651986-1dd08de2
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -75144,6 +75144,14 @@ components:
                 field:
                     type: string
                     description: Field name to extract dropdown values from in search results.
+                labelField:
+                    type: string
+                    description: Field name to extract dropdown option labels from in search results. An option whose label is missing or blank falls back to its value.
+                labelOverrides:
+                    type: object
+                    additionalProperties:
+                        type: string
+                    description: Display labels set for individual dropdown options, keyed by the option's value. Takes precedence over <code>labelField</code>. Labels are plain text; queries and selections always carry the value.
                 max:
                     type: integer
                     description: Maximum allowed value for number Inputs.
@@ -75513,6 +75521,7 @@ components:
                 - insights-apps
                 - datasets
                 - dataset-providers
+                - dataset-views
                 - projects
                 - dashboards
                 - macros
@@ -77604,6 +77613,9 @@ components:
                 viewEarliestMs:
                     type: number
                     description: Dataset View earliest time bound in epoch milliseconds.
+                viewId:
+                    type: string
+                    description: Dataset view id this stage reads through, when it reads one.
                 viewLatestMs:
                     type: number
                     description: Dataset View latest time bound in epoch milliseconds.
@@ -82881,7 +82893,7 @@ components:
             properties:
                 groupId:
                     type: string
-                    description: Identifier of the Outpost worker group that accesses this store.
+                    description: Identifier of the configured Outpost Group.
                     examples:
                         - outpost-prod
                     pattern: ^[a-zA-Z0-9_\-]+$
@@ -82892,7 +82904,7 @@ components:
             required:
                 - groupId
                 - type
-            description: Outpost group that accesses this store.
+            description: Configured Outpost Group binding for this store.
             title: SecretStoreAccessViaOutpost
         VaultAuthTokenConfig:
             type: object
@@ -83066,7 +83078,7 @@ components:
             properties:
                 accessVia:
                     $ref: "#/components/schemas/SecretStoreAccessViaOutpost"
-                    description: When set, this store is accessed through the configured delegation target instead of the Leader.
+                    description: Saved Outpost Group binding for this store. Supplying this field requires Outpost access for the provider to be enabled. The store is read through the Outpost Group only while Outpost access for the provider is enabled. The Leader reads the store directly when this field is omitted, and when Outpost access for the provider is disabled, which preserves the saved binding. While Outpost access for the provider is enabled, a saved binding the provider cannot prepare client material for fails client initialization; the store is still returned, with an error status.
                 config:
                     $ref: "#/components/schemas/VaultStoreConfig"
                     description: Configuration for the secret store.
@@ -83149,7 +83161,7 @@ components:
                     description: Microsoft Entra application (client) ID of a user-assigned managed identity. Omit to use the host's default (system-assigned) managed identity.
             required:
                 - authType
-            description: Managed identity authentication configuration for an Azure Key Vault store. Requires a self-managed Cribl Leader running on an Azure host with the managed identity attached. Not supported on Cribl.Cloud Leaders.
+            description: "Managed identity authentication configuration for an Azure Key Vault store. Requires an Azure host with the managed identity attached: the Cribl Leader, or, for a store read through an Outpost Group while Outpost access for Azure Key Vault is enabled, that group's members. Not available on a Cribl.Cloud Leader without an Outpost Group."
             title: AzureKeyVaultManagedIdentityAuth
         AzureKeyVaultAuth:
             oneOf:
@@ -83176,6 +83188,9 @@ components:
         AzureKeyVaultSecretStore:
             type: object
             properties:
+                accessVia:
+                    $ref: "#/components/schemas/SecretStoreAccessViaOutpost"
+                    description: Saved Outpost Group binding for this store. Supplying this field requires Outpost access for Azure Key Vault to be enabled. The store is read through the Outpost Group only while Outpost access for Azure Key Vault is enabled. The Leader reads the store directly when this field is omitted, and when Outpost access for Azure Key Vault is disabled, which preserves the saved binding. While Outpost access for Azure Key Vault is enabled, a saved binding whose client material cannot be prepared fails client initialization; the store is still returned, with an error status.
                 config:
                     $ref: "#/components/schemas/AzureKeyVaultStoreConfig"
                     description: Configuration for the secret store.
@@ -83487,6 +83502,7 @@ components:
                     oneOf:
                         - $ref: "#/components/schemas/SecretStoreAccessViaOutpost"
                         - type: "null"
+                    description: Supplies a complete Outpost Group binding to replace the current one, with both <code>type</code> and <code>groupId</code>. Omit to preserve the binding. Send <code>null</code> to clear it and restore direct access from the Leader. Supplying this field requires Outpost access for the provider to be enabled.
                 config:
                     $ref: "#/components/schemas/VaultStoreConfigUpdate"
                     description: Configuration of the Vault secret store.
@@ -83575,6 +83591,11 @@ components:
         AzureKeyVaultSecretStoreUpdate:
             type: object
             properties:
+                accessVia:
+                    oneOf:
+                        - $ref: "#/components/schemas/SecretStoreAccessViaOutpost"
+                        - type: "null"
+                    description: Supplies a complete Outpost Group binding to replace the current one, with both <code>type</code> and <code>groupId</code>. Omit to preserve the binding. Send <code>null</code> to clear it and restore direct access from the Leader. Supplying this field requires Outpost access for Azure Key Vault to be enabled.
                 config:
                     $ref: "#/components/schemas/AzureKeyVaultStoreConfigUpdate"
                     description: Configuration of the Azure Key Vault secret store.
@@ -95988,6 +96009,9 @@ components:
                 id:
                     type: string
                     description: Unique identifier.
+                maxRequestsPerMinute:
+                    type: integer
+                    description: Maximum app-proxy requests per minute that Cribl allows to this domain, which is also the burst size. Applies only to Cribl platform Apps (App ID starting with <code>__cribl</code>); Cribl accepts but ignores it for any other App, which stays on its App-wide limit for every domain. When set, the domain gets its own budget and does not draw on the App-wide limit; when omitted, the domain shares the App-wide limit with the App's other domains. Minimum <code>1</code>, maximum <code>10000</code>.
                 paths:
                     $ref: "#/components/schemas/PathsTypeAppProxy"
                     description: Path filtering rules for the domain.
@@ -96098,6 +96122,9 @@ components:
                     headers:
                         $ref: "#/components/schemas/HeadersTypeAppProxy"
                         description: Header rules for requests forwarded to the external service.
+                    maxRequestsPerMinute:
+                        type: integer
+                        description: Maximum app-proxy requests per minute that Cribl allows to this domain, which is also the burst size. Applies only to Cribl platform Apps (App ID starting with <code>__cribl</code>); Cribl accepts but ignores it for any other App, which stays on its App-wide limit for every domain. When set, the domain gets its own budget and does not draw on the App-wide limit; when omitted, the domain shares the App-wide limit with the App's other domains. Minimum <code>1</code>, maximum <code>10000</code>.
                     paths:
                         $ref: "#/components/schemas/PathsTypeAppProxy"
                         description: Path filtering rules for the domain.
@@ -96184,6 +96211,9 @@ components:
                 headers:
                     $ref: "#/components/schemas/HeadersTypeAppProxy"
                     description: Header rules for requests forwarded to the external service.
+                maxRequestsPerMinute:
+                    type: integer
+                    description: Maximum app-proxy requests per minute that Cribl allows to this domain, which is also the burst size. Applies only to Cribl platform Apps (App ID starting with <code>__cribl</code>); Cribl accepts but ignores it for any other App, which stays on its App-wide limit for every domain. When set, the domain gets its own budget and does not draw on the App-wide limit; when omitted, the domain shares the App-wide limit with the App's other domains. Minimum <code>1</code>, maximum <code>10000</code>.
                 paths:
                     $ref: "#/components/schemas/PathsTypeAppProxy"
                     description: Path filtering rules for the domain.
@@ -96249,6 +96279,9 @@ components:
                                             type: string
                                         description: Key-value pairs that specify the header names and values that Cribl adds to proxied requests before forwarding to the external service. Values can include <code>kv.&lt;key&gt;</code> and <code>secret.&lt;slot&gt;</code> expressions. Name slots with letters, digits, and <code>_</code>, starting with a letter or <code>_</code>; bracket notation such as <code>secret['name']</code> is not supported. Slot names can't be <code>constructor</code>, <code>prototype</code>, <code>__proto__</code>, <code>__defineGetter__</code>, <code>__defineSetter__</code>, <code>__lookupGetter__</code> or <code>__lookupSetter__</code>. To set the <code>Authorization</code> header, use <code>auth</code> instead of <code>inject</code>.
                                 description: Header rules for requests forwarded to the external service.
+                            maxRequestsPerMinute:
+                                type: integer
+                                description: Maximum app-proxy requests per minute that Cribl allows to this domain, which is also the burst size. Applies only to Cribl platform Apps (App ID starting with <code>__cribl</code>); Cribl accepts but ignores it for any other App, which stays on its App-wide limit for every domain. When set, the domain gets its own budget and does not draw on the App-wide limit; when omitted, the domain shares the App-wide limit with the App's other domains. Minimum <code>1</code>, maximum <code>10000</code>.
                             paths:
                                 type: object
                                 properties:
@@ -100324,6 +100357,9 @@ components:
                 __srcOverridden:
                     type: boolean
                     description: If true, the child fleet has a local overlay on an inherited entity. Omitted when inherited and unmodified, or when local and not inherited. Display-only; never persisted.
+                authType:
+                    $ref: "#/components/schemas/AuthTypeOptionsPackInstallInfo"
+                    description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
                 author:
                     type: string
                     description: Name or identifier of the Pack author.
@@ -100361,6 +100397,9 @@ components:
                 outputs:
                     type: number
                     description: Number of Destinations configured within the Pack.
+                secret:
+                    type: string
+                    description: Id of the global secret used to authenticate to the Pack's source, as <code>folderId/secretId</code>. Absent when the source needs no authentication, or embeds its own credentials.
                 settings:
                     type: object
                     additionalProperties: true
@@ -100415,6 +100454,16 @@ components:
                 source:
                     type: string
                     description: "Where to install the Pack from: an uploaded Pack source, a direct URL to a .crbl file, or a Git repository URL. Leave empty to create an empty Pack."
+                secret:
+                    type: string
+                    description: Global secret used to authenticate to the Pack source, given as folderId/secretId. Only a global secret shared with this Worker Group or Edge Fleet can be used. Leave empty for a public source, or for a source URL that already includes credentials.
+                authType:
+                    type: string
+                    enum:
+                        - basic
+                        - bearer
+                    description: "How to present the secret: basic sends a username and password secret as HTTP Basic, bearer sends a text secret as a bearer token. Required whenever a secret is set. A Git source accepts basic only."
+                    x-speakeasy-unknown-values: allow
                 tags:
                     type: object
                     description: Categorization tags for the Pack.
@@ -100466,6 +100515,9 @@ components:
                 __srcOverridden:
                     type: boolean
                     description: If true, the child fleet has a local overlay on an inherited entity. Omitted when inherited and unmodified, or when local and not inherited. Display-only; never persisted.
+                authType:
+                    $ref: "#/components/schemas/AuthTypeOptionsPackInstallInfo"
+                    description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
                 author:
                     type: string
                     description: Name or identifier of the Pack author.
@@ -100503,6 +100555,9 @@ components:
                 outputs:
                     type: number
                     description: Number of Destinations configured within the Pack.
+                secret:
+                    type: string
+                    description: Id of the global secret used to authenticate to the Pack's source, as <code>folderId/secretId</code>. Absent when the source needs no authentication, or embeds its own credentials.
                 settings:
                     type: object
                     additionalProperties: true
@@ -100551,9 +100606,19 @@ components:
                 allowCustomFunctions:
                     type: boolean
                     description: If <code>true</code> or omitted, allow the Pack to use custom JavaScript functions. If <code>false</code>, reject Packs that use custom JavaScript functions.
+                authType:
+                    type: string
+                    enum:
+                        - basic
+                        - bearer
+                    description: "Scheme to present <code>secret</code> with, and so which secret to accept: <code>basic</code> sends HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> sends a bearer token from a <code>text</code> secret. Required whenever <code>secret</code> is given, and rejected without it. A <code>git+</code> source accepts <code>basic</code> only."
+                    x-speakeasy-unknown-values: allow
                 minor:
                     type: boolean
                     description: If <code>true</code>, allow the upgrade to install a minor (non-breaking) version. Otherwise, <code>false</code>.
+                secret:
+                    type: string
+                    description: Id of the global secret to authenticate to the Pack's source with, as <code>folderId/secretId</code>. Only a global secret shared with this Worker Group or Edge Fleet can be used. Omit it, together with <code>authType</code>, to keep the secret the Pack was installed with; send an empty string to stop using one. Required together with <code>authType</code>. Not kept when the upgraded source is not fetched remotely — an uploaded or local <code>.crbl</code> file — since that source presents no credential.
                 source:
                     type: string
                     description: Source of the upgraded Pack. Use the <code>source</code> value returned by <code>PUT /packs</code> for an uploaded file, or provide a direct URL to a <code>.crbl</code> file or a <code>git+&lt;repo-url&gt;</code> Git repository URL.
@@ -100572,6 +100637,9 @@ components:
                 __srcOverridden:
                     type: boolean
                     description: If true, the child fleet has a local overlay on an inherited entity. Omitted when inherited and unmodified, or when local and not inherited. Display-only; never persisted.
+                authType:
+                    $ref: "#/components/schemas/AuthTypeOptionsPackInstallInfo"
+                    description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
                 author:
                     type: string
                     description: Name or identifier of the Pack author.
@@ -100612,6 +100680,9 @@ components:
                 outputs:
                     type: number
                     description: Number of Destinations configured within the Pack.
+                secret:
+                    type: string
+                    description: Id of the global secret used to authenticate to the Pack's source, as <code>folderId/secretId</code>. Absent when the source needs no authentication, or embeds its own credentials.
                 settings:
                     type: object
                     additionalProperties: true
@@ -100950,17 +101021,14 @@ components:
                 - functions
             description: Aggregate statistics from a Pipeline preview operation.
             title: CaptureStats
-        PreviewResponse:
+        PipelinePreviewResult:
             type: object
             properties:
-                count:
-                    type: integer
-                    description: Total count of captured events.
-                items:
+                events:
                     type: array
                     items:
                         $ref: "#/components/schemas/CapturedEvent"
-                    description: Array of events captured during Pipeline preview.
+                    description: Events produced by the Pipeline preview run.
                 message:
                     type: string
                     description: Informational message (for example, truncation or timeout warning).
@@ -100979,11 +101047,10 @@ components:
                         type: string
                     description: Warnings about the preview run, such as a Function skipped because Secret authentication is not available in preview for the caller's role. Omitted when there are none.
             required:
-                - count
-                - items
+                - events
                 - stderr
-            description: Additional metadata returned with Pipeline preview results.
-            title: PreviewResponse
+            description: "Result of one Pipeline preview run: the events the Pipeline produced, plus details about the run."
+            title: PipelinePreviewResult
         PreviewDataParams:
             type: object
             properties:
@@ -102527,6 +102594,9 @@ components:
                 appPlatformEnabled:
                     type: boolean
                     description: Whether the App Platform is enabled.
+                authzUnificationEnabled:
+                    type: boolean
+                    description: "Whether AuthZ Unification is in effect on this instance: the same value the Leader used at startup to choose its users endpoint."
                 criblSecurityEnabled:
                     type: boolean
                     description: Whether Cribl Detect is enabled.
@@ -102588,6 +102658,7 @@ components:
                 - BUILD
                 - apiPort
                 - appPlatformEnabled
+                - authzUnificationEnabled
                 - criblSecurityEnabled
                 - deployment
                 - distMode
@@ -248082,6 +248153,13 @@ components:
                     description: Package's MD5 or SHA256 hash HTTP URL or local path
                     pattern: (\d+)\.(\d+)\.?(\d+)?-?([-.a-zA-Z0-9]*)-([a-z0-9]{8})-(linux|darwin|win32)-([0-9a-zA-Z]+)\.(tgz|msi|pkg)?\.(md5|sha256)
                     minLength: 1
+        AuthTypeOptionsPackInstallInfo:
+            type: string
+            enum:
+                - basic
+                - bearer
+            description: "Scheme the <code>secret</code> is presented with: <code>basic</code> for HTTP Basic from a <code>credentials</code> secret, <code>bearer</code> for a bearer token from a <code>text</code> secret. Present whenever <code>secret</code> is."
+            x-speakeasy-unknown-values: allow
         SecretTypeOptionsPromotionExecuteResultCreatedItems:
             type: string
             enum:
@@ -267654,13 +267732,11 @@ components:
                       product: s
                       workers: 2
                       thruputIn: 1024
-        PreviewResponseExamplesProcessedEvents:
+        PipelinePreviewResultExamplesProcessedEvents:
             summary: Return Pipeline preview results
             description: Example response for returning events after Pipeline processing.
             value:
-                count: 1
-                stderr: ""
-                items:
+                events:
                     - __criblEventType: event
                       __ctrlFields: []
                       __final: false
@@ -267669,6 +267745,7 @@ components:
                       __id: 0
                       cribl: yes
                       cribl_pipe: main
+                stderr: ""
         PreviewExamplesPipeModeWithEvents:
             summary: Send inline events through a Pipeline
             description: Example request body for sending sample events through a Pipeline using inline event data. Useful for testing Pipeline logic with custom event data.
@@ -268093,6 +268170,7 @@ components:
                 insightsEnabled: true
                 appPlatformEnabled: true
                 criblSecurityEnabled: false
+                authzUnificationEnabled: false
                 os:
                     platform: linux
         DiagBundleResponseExamplesExistingDiagnosticBundle:
@@ -293294,11 +293372,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App and the request names a global secret; Apps cannot reach global secrets through this endpoint whatever their policies grant
                 "409":
                     description: Request conflicts with current resource state — Secret with the same <code>id</code> already exists
                 "423":
@@ -293367,11 +293441,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App and the request names a global secret; Apps cannot reach global secrets through this endpoint whatever their policies grant
                 "500":
                     description: Unexpected server error.
                     content:
@@ -293440,11 +293510,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App and the request names a global secret; Apps cannot reach global secrets through this endpoint whatever their policies grant
                 "423":
                     description: The group is locked while a secret promotion is in progress.
                 "500":
@@ -293498,11 +293564,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App and the request names a global secret; Apps cannot reach global secrets through this endpoint whatever their policies grant
                 "404":
                     description: The requested resource does not exist — Secret not found
                 "500":
@@ -293562,11 +293624,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App and the request names a global secret; Apps cannot reach global secrets through this endpoint whatever their policies grant
                 "404":
                     description: The requested resource does not exist — Secret not found
                 "423":
@@ -293641,11 +293699,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App and the request names a global secret; Apps cannot reach global secrets through this endpoint whatever their policies grant
                 "500":
                     description: Unexpected server error.
                     content:
@@ -314950,11 +315004,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — secret folder or secret store not found
                 "500":
@@ -315022,11 +315072,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "500":
                     description: Unexpected server error.
                     content:
@@ -315103,11 +315149,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — the specified secret folder, or the secret store it references, was not found. Deleting an already-absent global secret from an existing secret folder returns an empty response.
                 "409":
@@ -315169,11 +315211,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — global secret not found
                 "500":
@@ -315233,11 +315271,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — global secret, secret folder, or secret store not found
                 "500":
@@ -315312,11 +315346,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "500":
                     description: Unexpected server error.
                     content:
@@ -315801,7 +315831,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Update a Worker Group, Outpost Group, or Edge Fleet
-            description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code>.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated ConfigGroup object.
@@ -315828,17 +315858,17 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: Operation forbidden — This Worker Group size is not available for the organization.
+                "409":
+                    description: "Request conflicts with current resource state — Cribl.Cloud cannot change the Worker Group size yet: another infrastructure change for it is in progress, it is not yet known to Cribl.Cloud, or infrastructure updates are blocked for the organization."
                 "500":
                     description: Unexpected server error.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+                "503":
+                    description: Cribl.Cloud is unreachable or could not change the Worker Group size. Retry the request.
             requestBody:
                 description: ConfigGroup object.
                 required: true
@@ -320400,11 +320430,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "500":
                     description: Unexpected server error.
                     content:
@@ -320489,11 +320515,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "405":
                     description: A requested feature is disabled in this deployment — for example, sharing the folder with Cribl Search
                 "500":
@@ -320539,11 +320561,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — secret folder not found
                     content:
@@ -320613,11 +320631,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — secret folder not found
                 "405":
@@ -320668,11 +320682,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "409":
                     description: Request conflicts with current resource state — the folder is built in and read-only, or it still contains secrets; when it still contains secrets the response body includes a <code>secretIds</code> array (up to 10) listing the secret IDs in the folder
                 "500":
@@ -321095,11 +321105,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — source secret folder not found
                 "405":
@@ -321168,7 +321174,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Workspace admin access is required.
+                    description: Workspace admin access is required. Apps cannot access global secret management operations whatever their policies grant.
                 "404":
                     description: Secret promotion is not enabled.
                 "429":
@@ -321225,11 +321231,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — Secret folder not found
                 "429":
@@ -321303,7 +321305,9 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The current license prohibits externally backed secret stores — the organization's license does not include the external secret stores entitlement
+                    description: The current license prohibits externally backed secret stores (the organization's license does not include the external secret stores entitlement), or the caller is an App — Apps cannot access global secret management operations whatever their policies grant
+                "405":
+                    description: The deployment has disabled the requested secret-store provider or its Outpost access.
                 "500":
                     description: Unexpected server error.
                     content:
@@ -321364,11 +321368,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "500":
                     description: Unexpected server error.
                     content:
@@ -321433,11 +321433,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "409":
                     description: Request conflicts with current resource state — folders still reference the secret store; response body includes a <code>folderIds</code> array (up to 10) listing the conflicting folder IDs
                 "500":
@@ -321491,11 +321487,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — secret store not found
                 "500":
@@ -321522,7 +321514,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Update a secret store
-            description: "Update the specified secret store. Cribl does not support updates to the built-in <code>cribl</code> secret store.<br/><br/>This endpoint supports partial updates. Include only the fields you want to change. Omitted fields keep their current values.<br/><br/>If you change the <code>auth.provider</code> (for HashiCorp Vault) or <code>auth.authType</code> (for Azure Key Vault), you must send a complete <code>auth</code> object with the correct configuration for the new authentication method. As long as you do not change the <code>auth.provider</code> or <code>auth.authType</code>, you can update a single setting in <code>auth</code> without resending the entire object.<br/><br/>Secret values (such as <code>auth.token</code> for HashiCorp Vault, <code>auth.clientSecret</code> for Azure Key Vault, and <code>appId</code> for CyberArk CCP) are returned masked as an empty string by <code>GET</code>, so a read-modify-write is safe: a secret sent as an empty string is treated as \"keep the stored value\" and is ignored. To change a secret, send its new value. There is no way to clear a secret through this endpoint.<br/><br/>For Vault stores, omitting <code>config.healthCheckEndpoint</code> preserves the current value. Send an empty string (<code>\"\"</code>) to clear it and disable health checks.<br/><br/>For Vault stores, an <code>accessVia</code> object replaces the current binding and must include both <code>type</code> and <code>groupId</code>. Send <code>null</code> to clear the binding.<br/><br/>Confirm that the configuration in your request body is correct before sending the request. If the configuration is incorrect, the updated secret store might not function as expected.<br/><br/>HashiCorp Vault and Azure Key Vault stores run a provider connection check when connection settings change. For Azure Key Vault stores, grant List (<code>Key Vault Reader</code>) or Get (<code>Key Vault Secrets User</code>) at vault scope. If vault-level access is not possible, create a secret named <code>cribl-gsm-connectivity-probe</code> and grant Get on it. Cribl validates the connection with a List call, falling back to a Get on that secret name.<br/><br/>CyberArk CCP stores run a probe when connection settings change and during periodic health checks. By default, Cribl requests the <code>cribl-gsm-connectivity-probe</code> Object in the configured Safe and Folder for a connectivity check. Configure a retrievable health-check secret to retrieve that secret from the configured Safe and Folder instead. Both the application user and Credential Provider user need permission to retrieve it. Successful retrieval verifies access to that secret through CCP only; CCP can use cached authorization information. Without a health-check secret, the check does not verify authentication, Safe or Folder access, or secret retrieval permissions.<br/><br/>Changing a CyberArk CCP Folder reads every existing secret reference from the proposed Folder before saving. The previous configuration is preserved if any reference cannot be retrieved or validation cannot finish. The response's <code>revalidation</code> field lists secrets whose saved hashes confirm changed values; references without saved hashes receive a first baseline and are omitted from the changed list. Marker files for sharing Worker Groups and Edge Fleets update shortly after a successful save. Check the affected groups for a change before Commit & Deploy; if a group shows no change, reload its secret folder and check again.<br/><br/><b>Deprecated:</b> a <code>config.tls.rejectUnauthorized</code> value supplied through the API is ignored — Cribl enforces HashiCorp Vault server-certificate validation."
+            description: "Update the specified secret store. Cribl does not support updates to the built-in <code>cribl</code> secret store.<br/><br/>This endpoint supports partial updates. Include only the fields you want to change. Omitted fields keep their current values.<br/><br/>If you change the <code>auth.provider</code> (for HashiCorp Vault) or <code>auth.authType</code> (for Azure Key Vault), you must send a complete <code>auth</code> object with the correct configuration for the new authentication method. As long as you do not change the <code>auth.provider</code> or <code>auth.authType</code>, you can update a single setting in <code>auth</code> without resending the entire object.<br/><br/>Secret values (such as <code>auth.token</code> for HashiCorp Vault, <code>auth.clientSecret</code> for Azure Key Vault, and <code>appId</code> for CyberArk CCP) are returned masked as an empty string by <code>GET</code>, so a read-modify-write is safe: a secret sent as an empty string is treated as \"keep the stored value\" and is ignored. To change a secret, send its new value. There is no way to clear a secret through this endpoint.<br/><br/>For Vault stores, omitting <code>config.healthCheckEndpoint</code> preserves the current value. Send an empty string (<code>\"\"</code>) to clear it and disable health checks.<br/><br/>Confirm that the configuration in your request body is correct before sending the request. If the configuration is incorrect, the updated secret store might not function as expected.<br/><br/>HashiCorp Vault and Azure Key Vault stores run a provider connection check when connection settings change. For Azure Key Vault stores, grant List (<code>Key Vault Reader</code>) or Get (<code>Key Vault Secrets User</code>) at vault scope. If vault-level access is not possible, create a secret named <code>cribl-gsm-connectivity-probe</code> and grant Get on it. Cribl validates the connection with a List call, falling back to a Get on that secret name.<br/><br/>CyberArk CCP stores run a probe when connection settings change and during periodic health checks. By default, Cribl requests the <code>cribl-gsm-connectivity-probe</code> Object in the configured Safe and Folder for a connectivity check. Configure a retrievable health-check secret to retrieve that secret from the configured Safe and Folder instead. Both the application user and Credential Provider user need permission to retrieve it. Successful retrieval verifies access to that secret through CCP only; CCP can use cached authorization information. Without a health-check secret, the check does not verify authentication, Safe or Folder access, or secret retrieval permissions.<br/><br/>Changing a CyberArk CCP Folder reads every existing secret reference from the proposed Folder before saving. The previous configuration is preserved if any reference cannot be retrieved or validation cannot finish. The response's <code>revalidation</code> field lists secrets whose saved hashes confirm changed values; references without saved hashes receive a first baseline and are omitted from the changed list. Marker files for sharing Worker Groups and Edge Fleets update shortly after a successful save. Check the affected groups for a change before Commit & Deploy; if a group shows no change, reload its secret folder and check again.<br/><br/><b>Deprecated:</b> a <code>config.tls.rejectUnauthorized</code> value supplied through the API is ignored — Cribl enforces HashiCorp Vault server-certificate validation."
             responses:
                 "200":
                     description: The updated SecretStoreWithRuntimeState object.
@@ -321553,13 +321545,11 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — secret store not found
+                "405":
+                    description: The request includes accessVia (including null or an unchanged binding) while Outpost access for the provider is disabled. Omit accessVia to keep the saved binding.
                 "409":
                     description: The secret store, its active client, its folders, or referenced secrets changed during Folder validation. This request did not save its proposed configuration; retry the update.
                 "500":
@@ -321629,11 +321619,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: Not authorized or licensed to perform this action.
-                    content:
-                        text/plain:
-                            schema:
-                                type: string
+                    description: The caller is an App, and Apps cannot access global secret management operations whatever their policies grant
                 "404":
                     description: The requested resource does not exist — secret store not found or no backing client is available
                 "500":
@@ -324993,7 +324979,7 @@ paths:
                             schema:
                                 type: string
                 "400":
-                    description: Invalid request — reserved <code>_view</code> suffix or invalid <code>query</code>.
+                    description: Invalid request — reserved <code>_view</code> suffix, invalid <code>query</code>, or a Dataset the <code>query</code> references that the caller cannot read.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -325237,7 +325223,7 @@ paths:
                                 DatasetViewUpdateResponseExamplesUpdated:
                                     $ref: "#/components/examples/DatasetViewUpdateResponseExamplesUpdated"
                 "400":
-                    description: Invalid <code>query</code>.
+                    description: Invalid <code>query</code>, or a Dataset the <code>query</code> references that the caller cannot read.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -333633,7 +333619,7 @@ paths:
                                 EdgeLsListResponseExamplesLimitedListing:
                                     $ref: "#/components/examples/EdgeLsListResponseExamplesLimitedListing"
                 "400":
-                    description: Query parameters failed validation.
+                    description: Query parameters failed validation, or the specified path is not a directory.
                     content:
                         application/json:
                             schema:
@@ -333655,7 +333641,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to list directory entries on the Edge host.
+                    description: The authenticated caller lacks permission to list directory entries on the Edge host, or the Edge Node is not permitted to read the specified directory.
                     content:
                         application/json:
                             schema:
@@ -333663,6 +333649,15 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
+                "404":
+                    description: The specified directory does not exist on the Edge host.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeNotFoundResponseExamplesFileNotFound:
+                                    $ref: "#/components/examples/EdgeNotFoundResponseExamplesFileNotFound"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -345924,6 +345919,8 @@ paths:
                             description: The canonical URL of the newly created resource.
                             schema:
                                 type: string
+                "400":
+                    description: Failed validation or malformed input — for example, only one of <code>secret</code> and <code>authType</code> was given, <code>authType</code> is not <code>basic</code> or <code>bearer</code>, <code>secret</code> is not a global <code>folderId/secretId</code> secret shared with this Worker Group or Edge Fleet or does not match <code>authType</code>, or a <code>git+</code> source was given <code>bearer</code>.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -346276,6 +346273,8 @@ paths:
                             examples:
                                 PackUpgradeResponseExamplesUpgraded:
                                     $ref: "#/components/examples/PackUpgradeResponseExamplesUpgraded"
+                "400":
+                    description: Failed validation or malformed input — for example, only one of <code>secret</code> and <code>authType</code> was given, <code>authType</code> is not <code>basic</code> or <code>bearer</code>, <code>secret</code> is not a global <code>folderId/secretId</code> secret shared with this Worker Group or Edge Fleet or does not match <code>authType</code>, or a <code>git+</code> source was given <code>bearer</code>.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -346868,12 +346867,12 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/PreviewResponse"
+                                $ref: "#/components/schemas/PipelinePreviewResult"
                             examples:
-                                PreviewResponseExamplesProcessedEvents:
-                                    $ref: "#/components/examples/PreviewResponseExamplesProcessedEvents"
+                                PipelinePreviewResultExamplesProcessedEvents:
+                                    $ref: "#/components/examples/PipelinePreviewResultExamplesProcessedEvents"
                 "400":
-                    description: Failed validation or malformed input — invalid request (for example, invalid <code>memory</code>, forbidden <code>sampleId</code> path, unsupported <code>mode</code>)
+                    description: Failed validation or malformed input — invalid request (for example, invalid <code>memory</code>, forbidden <code>sampleId</code> path, unsupported <code>mode</code>, a <code>pipelineId</code> that is not a string, <code>events</code> that is not an array, or <code>cpuProfile</code> without a <code>pipelineId</code>).
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -346893,6 +346892,8 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "404":
+                    description: No sample exists for the given <code>sampleId</code>.
                 "500":
                     description: Unexpected server error.
                     content:
@@ -347643,7 +347644,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The caller lacks permission to execute promotion for this group.
+                    description: The caller lacks permission to execute promotion for this group, or the caller is an App — Apps cannot access global secret management operations whatever their policies grant.
                 "404":
                     description: Secret promotion is unavailable for this group.
                 "409":
@@ -347705,7 +347706,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The caller lacks permission to scan secrets for this group.
+                    description: The caller lacks permission to scan secrets for this group, or the caller is an App — Apps cannot access global secret management operations whatever their policies grant.
                 "404":
                     description: Secret promotion is unavailable for this group.
                 "429":
@@ -364635,7 +364636,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The caller lacks permission to discover Cribl Lake secrets.
+                    description: The caller lacks permission to discover Cribl Lake secrets, or the caller is an App — Apps cannot access global secret management operations whatever their policies grant.
                 "500":
                     description: Unexpected server error.
                     content:
@@ -364715,7 +364716,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The caller lacks permission to discover Cribl Lake secret folders.
+                    description: The caller lacks permission to discover Cribl Lake secret folders, or the caller is an App — Apps cannot access global secret management operations whatever their policies grant.
                 "500":
                     description: Unexpected server error.
                     content:
