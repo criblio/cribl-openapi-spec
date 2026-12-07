@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.22.0-alpha.1796598651986-1dd08de2
+    version: 4.22.0-alpha.1796685076035-900d7abc
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -2618,8 +2618,8 @@ components:
                         - existing
                         - new
                     x-speakeasy-enum-descriptions:
-                        - Use Existing
-                        - Create New
+                        - Use existing
+                        - Create new
                     x-speakeasy-unknown-values: allow
                 shouldMarkCriblBreaker:
                     type: boolean
@@ -71240,7 +71240,7 @@ components:
                     pattern: ^\d+[sm]$
                 netFlowTemplateFlushInterval:
                     type: integer
-                    description: Consult Cribl Support before adjusting this advanced setting. It determines how often the NetFlow template service sends templates to the central KVStore.
+                    description: Consult Cribl Support before adjusting this advanced setting. It determines how often the NetFlow template service sends templates to the central KVStore. The service clamps values to the range 50 to 10000 ms.
                     minimum: 1
                 outputAllowedPaths:
                     type: array
@@ -80951,6 +80951,11 @@ components:
                     description: Identifier or path of the global secret entry in the secret store. For the Cribl-managed secret store, the <code>secretId</code> is automatically generated and matches the <code>id</code> of the global secret. For external secret stores, the <code>secretId</code> is the path to the global secret in the external provider.
                     examples:
                         - vault/prod/github-app
+                version:
+                    type: string
+                    description: "Fixed version of the global secret entry to read. A new reference without a version reads the current value. In a v2 PATCH, omitting <code>version</code> preserves the stored pin if <code>secretId</code> is unchanged or omitted. Changing <code>secretId</code> without supplying a version clears the pin. Set <code>version</code> to <code>null</code> to unpin without changing the referenced secret.<br/><br/> The version is an identifier that the backing store assigned, never a label or alias that can move to another version. The identifier format depends on the backing store: <ul> <li><b>Hashicorp Vault:</b> the KV v2 version number, as a decimal string starting at <code>1</code> (for example <code>3</code>).</li> <li><b>Azure Key Vault:</b> the 32-character version identifier Azure assigns (for example <code>deadbeefdeadbeefdeadbeefdeadbeef</code>).</li> <li><b>Cribl-managed store and CyberArk CCP:</b> not supported.</li> </ul> Reads of a pinned version fail when that version no longer exists or has been disabled; Cribl never falls back to the current version."
+                    examples:
+                        - "3"
             required:
                 - secretId
             description: Reference to a sensitive value backed by a secret store.
@@ -105405,6 +105410,35 @@ components:
                 - pipeline
                 - success
             title: GuardIgnoreRuleResponse
+        GuardMitigateFindingsResponse:
+            type: object
+            properties:
+                detected_datatype:
+                    type: string
+                    description: The datatype whose detections were mitigated.
+                group:
+                    type: string
+                    description: Worker Group the detections belong to.
+                message:
+                    type: string
+                    description: Human-readable confirmation message.
+                pipeline:
+                    type: string
+                    description: The pipeline whose detections were mitigated.
+                success:
+                    type: boolean
+                    description: Whether the detections were marked as mitigated successfully.
+                updatedCount:
+                    type: number
+                    description: Number of detections changed from <code>new</code> to <code>mitigated</code>.
+            required:
+                - detected_datatype
+                - group
+                - message
+                - pipeline
+                - success
+                - updatedCount
+            title: GuardMitigateFindingsResponse
         GuardMitigationJobStartResponse:
             type: object
             properties:
@@ -228942,7 +228976,7 @@ components:
                     type:
                         - integer
                         - "null"
-                    description: Consult Cribl Support before adjusting this advanced setting. It determines how often the NetFlow template service sends templates to the central KVStore.
+                    description: Consult Cribl Support before adjusting this advanced setting. It determines how often the NetFlow template service sends templates to the central KVStore. The service clamps values to the range 50 to 10000 ms.
                     minimum: 1
                 outputAllowedPaths:
                     type:
@@ -238149,6 +238183,13 @@ components:
                     description: Identifier or path of the global secret entry in the secret store. For the Cribl-managed secret store, the <code>secretId</code> is automatically generated and matches the <code>id</code> of the global secret. For external secret stores, the <code>secretId</code> is the path to the global secret in the external provider.
                     examples:
                         - vault/prod/github-app
+                version:
+                    type:
+                        - string
+                        - "null"
+                    description: "Fixed version of the global secret entry to read. A new reference without a version reads the current value. In a v2 PATCH, omitting <code>version</code> preserves the stored pin if <code>secretId</code> is unchanged or omitted. Changing <code>secretId</code> without supplying a version clears the pin. Set <code>version</code> to <code>null</code> to unpin without changing the referenced secret.<br/><br/> The version is an identifier that the backing store assigned, never a label or alias that can move to another version. The identifier format depends on the backing store: <ul> <li><b>Hashicorp Vault:</b> the KV v2 version number, as a decimal string starting at <code>1</code> (for example <code>3</code>).</li> <li><b>Azure Key Vault:</b> the 32-character version identifier Azure assigns (for example <code>deadbeefdeadbeefdeadbeefdeadbeef</code>).</li> <li><b>Cribl-managed store and CyberArk CCP:</b> not supported.</li> </ul> Reads of a pinned version fail when that version no longer exists or has been disabled; Cribl never falls back to the current version."
+                    examples:
+                        - "3"
             description: Reference to a sensitive value backed by a secret store.
             title: SecretReferencePartialRequest
         GlobalSecretValuesPartialRequest:
@@ -260542,6 +260583,19 @@ components:
                       productContext:
                         product: apps
                       fieldName: proxies.yml:api.example.com/Authorization
+        PatchGlobalSecretExamplesCriblBackedCredentialsSecret:
+            summary: Rotate a credentials global secret in the Cribl-managed store
+            description: Example request body for rotating a password while keeping the existing username.
+            value:
+                secretValues:
+                    password: N3wSup3rS3cret!
+        PatchGlobalSecretExamplesUnpinTextSecret:
+            summary: Unpin a text secret
+            description: Example request body for switching a pinned text secret back to the current version in its external store.
+            value:
+                secretReferences:
+                    value:
+                        version: null
         GroupConfigVersionResponseExamplesConfigVersion:
             summary: Get a configuration version
             description: Example response for getting the configuration version for the specified Worker Group.
@@ -269320,6 +269374,16 @@ components:
                 detected_datatype: EMAIL
                 pipeline: pipe-a
                 group: default
+        GuardMitigateFindingsResponseExamplesMitigated:
+            summary: Mitigate Guard findings
+            description: Example response for marking the new detections of a datatype and pipeline combination as mitigated.
+            value:
+                success: true
+                message: Detections marked as mitigated
+                detected_datatype: EMAIL
+                pipeline: pipe-a
+                group: default
+                updatedCount: 2
         GuardMitigationJobStartResponseExamplesAccepted:
             summary: Start a Guard mitigation job
             description: Example response for accepting an asynchronous mitigation job. Poll the status endpoint with the returned jobId.
@@ -279137,16 +279201,6 @@ components:
                 format: pkcs12
                 pfx: <base64-encoded .pfx/.p12 file contents>
                 passphrase: example-passphrase
-        UpdateGlobalSecretExamplesCriblBackedCredentialsSecretPartialRequest:
-            summary: Rotate a credentials global secret in the Cribl-managed store
-            description: "Example request body for rotating the password of an existing credentials global secret.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: finance-db
-                secretType: credentials
-                plaintextFields:
-                    username: admin
-                secretValues:
-                    password: N3wSup3rS3cret!
         UpdateGroupExamplesScaleCloudWorkerGroupPartialRequest:
             summary: Scale a Cribl.Cloud Worker Group by updating estimated ingest rate
             description: "Example request body for scaling a Cribl.Cloud Worker Group to handle higher throughput.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
@@ -303749,6 +303803,12 @@ paths:
                             examples:
                                 AclGetUsersResponseDashboardExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseDashboardExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -303791,10 +303851,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SearchDashboard to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to SearchDashboard granted to users (Cribl.Cloud only).
             summary: Get SearchDashboard ACL (Cribl.Cloud only)
             tags:
                 - dashboards
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/dashboards/{id}/acl/apply:
         post:
             operationId: createSearchDashboardAclApplyById
@@ -303898,6 +303983,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseDashboardExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseDashboardExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -303940,10 +304031,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SearchDashboard to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to SearchDashboard granted to Teams (Cribl.Cloud only).
             summary: Get SearchDashboard Teams (Cribl.Cloud only)
             tags:
                 - dashboards
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/dashboards/{id}/acl/teams/apply:
         post:
             operationId: createSearchDashboardAclTeamsApplyById
@@ -304531,6 +304647,12 @@ paths:
                             examples:
                                 AclGetUsersResponseDashboardExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseDashboardExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -304573,6 +304695,20 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SearchDashboard to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
                 - name: pack
                   in: path
                   required: true
@@ -304584,6 +304720,17 @@ paths:
             tags:
                 - dashboards
             x-speakeasy-group: packs.dashboards
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /p/{pack}/search/dashboards/{id}/acl/apply:
         post:
             operationId: createSearchDashboardSearchAclApplyByPackAndId
@@ -304694,6 +304841,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseDashboardExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseDashboardExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -304736,6 +304889,20 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SearchDashboard to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
                 - name: pack
                   in: path
                   required: true
@@ -304747,6 +304914,17 @@ paths:
             tags:
                 - dashboards
             x-speakeasy-group: packs.dashboards
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /p/{pack}/search/dashboards/{id}/acl/teams/apply:
         post:
             operationId: createSearchDashboardSearchAclTeamsApplyByPackAndId
@@ -306073,6 +306251,12 @@ paths:
                             examples:
                                 AclGetUsersResponseMacroExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseMacroExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -306115,10 +306299,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SearchMacro to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to SearchMacro granted to users (Cribl.Cloud only).
             summary: Get SearchMacro ACL (Cribl.Cloud only)
             tags:
                 - macros
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/macros/{id}/acl/apply:
         post:
             operationId: createSearchMacroAclApplyById
@@ -306222,6 +306431,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseMacroExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseMacroExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -306264,10 +306479,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SearchMacro to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to SearchMacro granted to Teams (Cribl.Cloud only).
             summary: Get SearchMacro Teams (Cribl.Cloud only)
             tags:
                 - macros
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/macros/{id}/acl/teams/apply:
         post:
             operationId: createSearchMacroAclTeamsApplyById
@@ -307175,6 +307415,12 @@ paths:
                             examples:
                                 AclGetUsersResponseNotebookTemplateExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseNotebookTemplateExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -307217,10 +307463,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the NotebookTemplate to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to NotebookTemplate granted to users (Cribl.Cloud only).
             summary: Get NotebookTemplate ACL (Cribl.Cloud only)
             tags:
                 - notebook-templates
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/notebook-templates/{id}/acl/apply:
         post:
             operationId: createNotebookTemplateAclApplyById
@@ -307324,6 +307595,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseNotebookTemplateExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseNotebookTemplateExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -307366,10 +307643,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the NotebookTemplate to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to NotebookTemplate granted to Teams (Cribl.Cloud only).
             summary: Get NotebookTemplate Teams (Cribl.Cloud only)
             tags:
                 - notebook-templates
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/notebook-templates/{id}/acl/teams/apply:
         post:
             operationId: createNotebookTemplateAclTeamsApplyById
@@ -315244,7 +315546,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Update a global secret
-            description: "Update the specified global secret in the specified secret folder.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified global secret in the specified secret folder. See the <code>version</code> property for exceptions when omitting a version pin.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated GlobalSecret object.
@@ -315288,8 +315590,10 @@ paths:
                         schema:
                             $ref: "#/components/schemas/GlobalSecretUpdatePartialRequest"
                         examples:
-                            UpdateGlobalSecretExamplesCriblBackedCredentialsSecret:
-                                $ref: "#/components/examples/UpdateGlobalSecretExamplesCriblBackedCredentialsSecretPartialRequest"
+                            PatchGlobalSecretExamplesCriblBackedCredentialsSecret:
+                                $ref: "#/components/examples/PatchGlobalSecretExamplesCriblBackedCredentialsSecret"
+                            PatchGlobalSecretExamplesUnpinTextSecret:
+                                $ref: "#/components/examples/PatchGlobalSecretExamplesUnpinTextSecret"
             parameters:
                 - name: folderId
                   in: path
@@ -320713,6 +321017,12 @@ paths:
                             examples:
                                 AclGetUsersResponseSecretFolderExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseSecretFolderExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320755,10 +321065,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SecretFolder to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to SecretFolder granted to users.
             summary: Get SecretFolder ACL
             tags:
                 - secretFolders
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /system/secret-folders/{id}/acl/apply:
         post:
             operationId: createSecretFolderAclApplyById
@@ -320893,6 +321228,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseSecretFolderExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseSecretFolderExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -320935,10 +321276,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the SecretFolder to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to SecretFolder granted to Teams.
             summary: Get SecretFolder Teams
             tags:
                 - secretFolders
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /system/secret-folders/{id}/acl/teams/apply:
         post:
             operationId: createSecretFolderAclTeamsApplyById
@@ -321204,7 +321570,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Reload a secret folder
-            description: Re-fetch all secrets in the specified secret folder from its backing secret store. Invalidates the resolved-value cache for the folder and updates <code>lastReloadAt</code>.
+            description: Re-fetch the folder's secrets and update <code>lastReloadAt</code>. On a temporary failure, the previous value can remain available for the same reference.
             responses:
                 "200":
                     description: Returns <code>ISecretFolderReloadResponse</code> for a completed reload. Secrets that could not be fetched are listed in <code>failures</code>; a reload that does not complete returns an error status instead.
@@ -325609,6 +325975,12 @@ paths:
                             examples:
                                 AclGetUsersResponseNotebookExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseNotebookExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -325651,10 +326023,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the Notebook to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to Notebook granted to users (Cribl.Cloud only).
             summary: Get Notebook ACL (Cribl.Cloud only)
             tags:
                 - notebooks
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/notebooks/{id}/acl/apply:
         post:
             operationId: createNotebookAclApplyById
@@ -325758,6 +326155,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseNotebookExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseNotebookExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -325800,10 +326203,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the Notebook to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to Notebook granted to Teams (Cribl.Cloud only).
             summary: Get Notebook Teams (Cribl.Cloud only)
             tags:
                 - notebooks
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/notebooks/{id}/acl/teams/apply:
         post:
             operationId: createNotebookAclTeamsApplyById
@@ -326988,6 +327416,12 @@ paths:
                             examples:
                                 AclGetUsersResponseDatasetProviderExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseDatasetProviderExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -327030,9 +327464,34 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the DatasetProvider to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to DatasetProvider granted to users (Cribl.Cloud only).
             summary: Get DatasetProvider ACL (Cribl.Cloud only)
             tags: []
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/dataset-providers/{id}/acl/apply:
         post:
             operationId: createDatasetProviderAclApplyById
@@ -327135,6 +327594,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseDatasetProviderExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseDatasetProviderExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -327177,9 +327642,34 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the DatasetProvider to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to DatasetProvider granted to Teams (Cribl.Cloud only).
             summary: Get DatasetProvider Teams (Cribl.Cloud only)
             tags: []
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/dataset-providers/{id}/acl/teams/apply:
         post:
             operationId: createDatasetProviderAclTeamsApplyById
@@ -327833,6 +328323,12 @@ paths:
                             examples:
                                 AclGetUsersResponseDatasetExamplesSuccess:
                                     $ref: "#/components/examples/AclGetUsersResponseDatasetExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -327875,10 +328371,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the Dataset to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to Dataset granted to users (Cribl.Cloud only).
             summary: Get Dataset ACL (Cribl.Cloud only)
             tags:
                 - datasets
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/datasets/{id}/acl/apply:
         post:
             operationId: createDatasetAclApplyById
@@ -327982,6 +328503,12 @@ paths:
                             examples:
                                 AclGetTeamsResponseDatasetExamplesSuccess:
                                     $ref: "#/components/examples/AclGetTeamsResponseDatasetExamplesSuccess"
+                "400":
+                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -328024,10 +328551,35 @@ paths:
                   schema:
                     type: string
                   description: The unique identifier of the Dataset to manage access control for.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
             description: List accesses to Dataset granted to Teams (Cribl.Cloud only).
             summary: Get Dataset Teams (Cribl.Cloud only)
             tags:
                 - datasets
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
     /search/datasets/{id}/acl/teams/apply:
         post:
             operationId: createDatasetAclTeamsApplyById
@@ -352872,6 +353424,13 @@ paths:
             responses:
                 "200":
                     description: Confirmation that detections were marked as mitigated, including the count of updated records.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/GuardMitigateFindingsResponse"
+                            examples:
+                                GuardMitigateFindingsResponseExamplesMitigated:
+                                    $ref: "#/components/examples/GuardMitigateFindingsResponseExamplesMitigated"
                 "400":
                     description: Failed validation or malformed input — request body must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
