@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.21.1-alpha.1796512362024-47e6c061
+    version: 4.21.1-alpha.1796685190560-84494cce
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -81021,6 +81021,11 @@ components:
                     description: Identifier or path of the global secret entry in the secret store. For the Cribl-managed secret store, the <code>secretId</code> is automatically generated and matches the <code>id</code> of the global secret. For external secret stores, the <code>secretId</code> is the path to the global secret in the external provider.
                     examples:
                         - vault/prod/github-app
+                version:
+                    type: string
+                    description: "Fixed version of the global secret entry to read. A new reference without a version reads the current value. In a v2 PATCH, omitting <code>version</code> preserves the stored pin if <code>secretId</code> is unchanged or omitted. Changing <code>secretId</code> without supplying a version clears the pin. Set <code>version</code> to <code>null</code> to unpin without changing the referenced secret.<br/><br/> The version is an identifier that the backing store assigned, never a label or alias that can move to another version. The identifier format depends on the backing store: <ul> <li><b>Hashicorp Vault:</b> the KV v2 version number, as a decimal string starting at <code>1</code> (for example <code>3</code>).</li> <li><b>Azure Key Vault:</b> the 32-character version identifier Azure assigns (for example <code>deadbeefdeadbeefdeadbeefdeadbeef</code>).</li> <li><b>Cribl-managed store and CyberArk CCP:</b> not supported.</li> </ul> Reads of a pinned version fail when that version no longer exists or has been disabled; Cribl never falls back to the current version."
+                    examples:
+                        - "3"
             required:
                 - secretId
             description: Reference to a sensitive value backed by a secret store.
@@ -81460,6 +81465,9 @@ components:
                 maxWorkerAge:
                     type: string
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type: boolean
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type: string
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -81539,6 +81547,9 @@ components:
                 maxWorkerAge:
                     type: string
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type: boolean
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type: string
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -83745,7 +83756,7 @@ components:
                     type:
                         - "null"
                         - string
-                    description: Omit to keep the current Folder; send an empty string or null to use CyberArk's default Folder. On PAM Self-Hosted, nested Folders use the full path from Root with backslashes (<code>\</code>), not forward slashes (<code>/</code>); Privilege Cloud uses Root. Nonempty paths are sent as supplied. Before saving, Cribl reads existing references from the proposed Folder; a failed validation keeps the previous configuration.
+                    description: Omit to keep the current Folder; send an empty string or null to reset the Folder to Root (stored and sent as <code>Folder=Root</code>). On PAM Self-Hosted, nested Folders use the full path from Root with backslashes (<code>\</code>), not forward slashes (<code>/</code>); Privilege Cloud uses Root. Nonempty paths are sent as supplied. Before saving, Cribl reads existing references from the proposed Folder; a failed validation keeps the previous configuration.
                 healthCheckSecretId:
                     type: string
                     description: Object name of an existing secret to retrieve from the configured Safe and Folder on save and during periodic health checks. Omit to preserve the current setting. Send an empty string to clear it and return to a connectivity check that does not verify Safe or Folder access.
@@ -84651,24 +84662,22 @@ components:
                 limit:
                     type: integer
                     description: Pagination limit
-        SaveSessionBody:
+        UpdateSessionBody:
             type: object
             properties:
                 context:
                     type: object
                     additionalProperties: true
-                    description: Arbitrary key-value context to attach to the session.
+                    description: Replacement context for a content update. Omitting it clears the stored context. Ignored for a rename.
                 messages:
                     type: array
                     items:
                         $ref: "#/components/schemas/StoredMessage"
-                    description: Updated list of messages in the session conversation thread.
+                    description: Replacement list of messages. Including it makes the request a content update, which replaces the stored messages and context and ignores <code>title</code>.
                 title:
                     type: string
-                    description: User-facing title for the session. Replaces the auto-derived title when provided.
-            required:
-                - messages
-            title: SaveSessionBody
+                    description: "New user-facing title. Applied only to a rename: a request without <code>messages</code>."
+            title: UpdateSessionBody
         SessionMeta:
             type: object
             properties:
@@ -93403,6 +93412,26 @@ components:
                 - bytesRead
                 - length
             title: SampleFile
+        CountedListKubeLogsEvent:
+            type: object
+            required:
+                - items
+                - count
+            properties:
+                count:
+                    type: integer
+                    description: Total number of items available
+                items:
+                    type: array
+                    description: The list of items returned in this response.
+                    items:
+                        $ref: "#/components/schemas/KubeLogsEvent"
+                offset:
+                    type: integer
+                    description: Zero-based index of the first returned item within the full result set. Always present; defaults to 0.
+                limit:
+                    type: integer
+                    description: Maximum number of items included in this response. Always present; defaults to the number of items returned.
         KubeLogsEvent:
             type: object
             additionalProperties: true
@@ -93423,11 +93452,6 @@ components:
                     type: string
                     description: Kubernetes Pod name associated with the log event.
             title: KubeLogsEvent
-        KubeLogsResponse:
-            type: array
-            items:
-                $ref: "#/components/schemas/KubeLogsEvent"
-            title: KubeLogsResponse
         KubeLogsRequest:
             type: object
             properties:
@@ -97130,6 +97154,9 @@ components:
                         metricsSpreadDelayMs:
                             type: integer
                             description: Planned delay (ms) applied by a persistent Stream worker before sending closed 60s metric buckets, or 0 when disabled.
+                        metricsSpreadEnabled:
+                            type: boolean
+                            description: Whether closed-bucket metrics spread is currently enabled on this Stream worker.
                         policyRev:
                             type: string
                             description: Current policies revision string.
@@ -97191,6 +97218,11 @@ components:
                 pid:
                     type: integer
                     description: The process ID.
+                pinnedSecretStoreTypes:
+                    type: array
+                    items:
+                        type: string
+                    description: Secret store types for which this Outpost can read a specific secret version. Omitted by older Outposts.
                 socksEnabled:
                     type: boolean
                     description: If <code>true</code>, SOCKS proxy connectivity is enabled for the node.
@@ -101435,6 +101467,152 @@ components:
             required:
                 - candidateIds
             title: SecretPromotionExecuteBody
+        DedupRewriteFailureCode:
+            type: string
+            enum:
+                - no_matching_site
+                - reference_type_mismatch
+                - access_denied
+                - secret_unavailable
+                - value_mismatch
+                - sharing_failed
+                - config_write_failed
+            title: DedupRewriteFailureCode
+            x-speakeasy-unknown-values: allow
+        DedupRewriteFailure:
+            type: object
+            properties:
+                code:
+                    $ref: "#/components/schemas/DedupRewriteFailureCode"
+                    description: Stable safe code describing why this site or entry was not rewritten.
+                entityId:
+                    type: string
+                    description: Entity id when a matching site exists.
+                entityType:
+                    $ref: "#/components/schemas/ScanEntityType"
+                    description: Configuration entity family when a matching site exists.
+                fieldPath:
+                    type: string
+                    description: Config-relative path when a matching site exists.
+                packId:
+                    type: string
+                    description: Loaded pack when a matching site exists.
+            required:
+                - code
+            title: DedupRewriteFailure
+        DedupRewriteSiteOutcome:
+            type: object
+            properties:
+                entityId:
+                    type: string
+                    description: Id of the input, output, saved job, or database connection.
+                entityType:
+                    $ref: "#/components/schemas/ScanEntityType"
+                    description: Configuration entity family containing the rewritten reference.
+                fieldPath:
+                    type: string
+                    description: Config-relative path of the rewritten secret reference.
+                packId:
+                    type: string
+                    description: Loaded pack containing the entity, when applicable.
+            required:
+                - entityId
+                - entityType
+                - fieldPath
+            title: DedupRewriteSiteOutcome
+        DedupRewriteEntryResult:
+            type: object
+            properties:
+                destinationSharingExpanded:
+                    type: boolean
+                    const: true
+                    description: True when this entry is confirmed to have added the group to the destination folder's sharing. The grant applies to the entire folder and remains if a config save fails. Omitted when no expansion was confirmed for this entry.
+                failed:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DedupRewriteFailure"
+                    description: Safe per-site or per-entry failures; never includes secret references or values.
+                rewritten:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DedupRewriteSiteOutcome"
+                    description: Sites whose active reference now points to the equal destination secret.
+            required:
+                - failed
+                - rewritten
+            title: DedupRewriteEntryResult
+        RewriteResult:
+            type: object
+            properties:
+                results:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DedupRewriteEntryResult"
+                    description: One result for each submitted rewrite, in request order. Identical pairs have identical outcomes.
+            required:
+                - results
+            title: RewriteResult
+        SecretPromotionRewriteBody:
+            type: object
+            required:
+                - rewrites
+            additionalProperties: false
+            description: Directional GSM reference swaps. Only the declared fields are accepted.
+            properties:
+                rewrites:
+                    type: array
+                    minItems: 1
+                    description: At most 100 submitted entries. A secret cannot be rewritten to itself, chains, cycles, or conflicting destinations are rejected. Repeated pairs share the same outcome but each receives a result.
+                    items:
+                        type: object
+                        required:
+                            - from
+                            - to
+                        additionalProperties: false
+                        properties:
+                            from:
+                                type: object
+                                required:
+                                    - type
+                                    - folderId
+                                    - secretId
+                                additionalProperties: false
+                                properties:
+                                    type:
+                                        type: string
+                                        const: gsm
+                                        description: The supported reference kind for secret deduplication.
+                                    folderId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Folder id containing the global secret.
+                                    secretId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Id of the global secret.
+                                description: Existing active GSM reference to replace.
+                            to:
+                                type: object
+                                required:
+                                    - type
+                                    - folderId
+                                    - secretId
+                                additionalProperties: false
+                                properties:
+                                    type:
+                                        type: string
+                                        const: gsm
+                                        description: The supported reference kind for secret deduplication.
+                                    folderId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Folder id containing the global secret.
+                                    secretId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Id of the global secret.
+                                description: Destination GSM reference with a freshly verified equal value.
+            title: SecretPromotionRewriteBody
         AlreadyPromotedSecret:
             type: object
             properties:
@@ -101906,6 +102084,9 @@ components:
                 maxWorkerAge:
                     type: string
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type: boolean
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type: string
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -106031,6 +106212,35 @@ components:
                 - pipeline
                 - success
             title: GuardIgnoreRuleResponse
+        GuardMitigateFindingsResponse:
+            type: object
+            properties:
+                detected_datatype:
+                    type: string
+                    description: The datatype whose detections were mitigated.
+                group:
+                    type: string
+                    description: Worker Group the detections belong to.
+                message:
+                    type: string
+                    description: Human-readable confirmation message.
+                pipeline:
+                    type: string
+                    description: The pipeline whose detections were mitigated.
+                success:
+                    type: boolean
+                    description: Whether the detections were marked as mitigated successfully.
+                updatedCount:
+                    type: number
+                    description: Number of detections changed from <code>new</code> to <code>mitigated</code>.
+            required:
+                - detected_datatype
+                - group
+                - message
+                - pipeline
+                - success
+                - updatedCount
+            title: GuardMitigateFindingsResponse
         GuardMitigationJobStartResponse:
             type: object
             properties:
@@ -232987,6 +233197,13 @@ components:
                     description: Identifier or path of the global secret entry in the secret store. For the Cribl-managed secret store, the <code>secretId</code> is automatically generated and matches the <code>id</code> of the global secret. For external secret stores, the <code>secretId</code> is the path to the global secret in the external provider.
                     examples:
                         - vault/prod/github-app
+                version:
+                    description: "Fixed version of the global secret entry to read. A new reference without a version reads the current value. In a v2 PATCH, omitting <code>version</code> preserves the stored pin if <code>secretId</code> is unchanged or omitted. Changing <code>secretId</code> without supplying a version clears the pin. Set <code>version</code> to <code>null</code> to unpin without changing the referenced secret.<br/><br/> The version is an identifier that the backing store assigned, never a label or alias that can move to another version. The identifier format depends on the backing store: <ul> <li><b>Hashicorp Vault:</b> the KV v2 version number, as a decimal string starting at <code>1</code> (for example <code>3</code>).</li> <li><b>Azure Key Vault:</b> the 32-character version identifier Azure assigns (for example <code>deadbeefdeadbeefdeadbeefdeadbeef</code>).</li> <li><b>Cribl-managed store and CyberArk CCP:</b> not supported.</li> </ul> Reads of a pinned version fail when that version no longer exists or has been disabled; Cribl never falls back to the current version."
+                    examples:
+                        - "3"
+                    anyOf:
+                        - type: string
+                        - type: "null"
             description: Reference to a sensitive value backed by a secret store.
             title: SecretReferencePartialRequest
         GlobalSecretValuesPartialRequest:
@@ -233160,6 +233377,11 @@ components:
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
                     anyOf:
                         - type: string
+                        - type: "null"
+                metricsSpreadEnabled:
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
+                    anyOf:
+                        - type: boolean
                         - type: "null"
                 name:
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -233819,26 +234041,6 @@ components:
                         - type: number
                         - type: "null"
             title: CloudMetadataPartialRequest
-        SaveSessionBodyPartialRequest:
-            type: object
-            properties:
-                context:
-                    description: Arbitrary key-value context to attach to the session.
-                    anyOf:
-                        - type: object
-                          additionalProperties: true
-                        - type: "null"
-                messages:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/StoredMessage"
-                    description: Updated list of messages in the session conversation thread.
-                title:
-                    description: User-facing title for the session. Replaces the auto-derived title when provided.
-                    anyOf:
-                        - type: string
-                        - type: "null"
-            title: SaveSessionBodyPartialRequest
         CriblLakeDatasetUpdatePartialRequest:
             type: object
             properties:
@@ -255140,6 +255342,19 @@ components:
                       productContext:
                         product: apps
                       fieldName: proxies.yml:api.example.com/Authorization
+        PatchGlobalSecretExamplesCriblBackedCredentialsSecret:
+            summary: Rotate a credentials global secret in the Cribl-managed store
+            description: Example request body for rotating a password while keeping the existing username.
+            value:
+                secretValues:
+                    password: N3wSup3rS3cret!
+        PatchGlobalSecretExamplesUnpinTextSecret:
+            summary: Unpin a text secret
+            description: Example request body for switching a pinned text secret back to the current version in its external store.
+            value:
+                secretReferences:
+                    value:
+                        version: null
         GroupConfigVersionResponseExamplesConfigVersion:
             summary: Get a configuration version
             description: Example response for getting the configuration version for the specified Worker Group.
@@ -256509,7 +256724,7 @@ components:
                     folder: Root\Finance\APIs
         UpdateSecretStoreExamplesClearCyberArkCcpFolder:
             summary: Clear a CyberArk CCP Folder
-            description: Remove the Folder from an existing CyberArk CCP secret store so it uses CyberArk's default Folder.
+            description: Reset the Folder on an existing CyberArk CCP secret store to Root.
             value:
                 id: cyberark-prod
                 type: cyberark-ccp
@@ -256517,7 +256732,7 @@ components:
                     folder: ""
         UpdateSecretStoreExamplesClearCyberArkCcpFolderWithNull:
             summary: Clear a CyberArk CCP Folder with null
-            description: Use CyberArk's default Folder after an existing store no longer needs its configured Folder.
+            description: Reset the Folder to Root after an existing store no longer needs its configured Folder.
             value:
                 id: cyberark-prod
                 type: cyberark-ccp
@@ -256850,6 +257065,22 @@ components:
                     displayCreatedBy: Alice
                 version: 3
                 shares: []
+                messages:
+                    - role: user
+                      content: Help me optimize my pipeline.
+                    - role: assistant
+                      content: I can help with that. What is your current throughput?
+                context:
+                    product: stream
+        UpdateAiSessionExamplesRename:
+            summary: Rename an AI session
+            description: Example request body for renaming an AI session without changing its messages or context.
+            value:
+                title: Pipeline tuning
+        UpdateAiSessionExamplesContentUpdate:
+            summary: Update session messages
+            description: Example request body for updating the message history of an AI session.
+            value:
                 messages:
                     - role: user
                       content: Help me optimize my pipeline.
@@ -259180,10 +259411,14 @@ components:
             summary: Return broken log events from a container
             description: Example response for returning log lines broken into events from a Kubernetes container.
             value:
-                - _raw: 2024-01-15T10:00:00.123Z INFO Started application
-                  kube_pod: my-pod-abc123
-                  kube_namespace: default
-                  kube_container: my-container
+                items:
+                    - _raw: 2024-01-15T10:00:00.123Z INFO Started application
+                      kube_pod: my-pod-abc123
+                      kube_namespace: default
+                      kube_container: my-container
+                count: 1
+                offset: 0
+                limit: 1
         KubeLogsBadRequestResponseExamplesInvalidBody:
             summary: Return a bad request for kube logs
             description: Example response for returning a validation error when the request body is invalid.
@@ -262427,6 +262662,44 @@ components:
                     - s3-manual:apiKey
                     - s3-manual:secretKey
                     - splunk-hec:token
+        SecretPromotionRewriteResponseExamplesRewrite:
+            summary: Show rewrite outcomes in request order
+            description: The warehouse reference was rewritten after expanding folder sharing, but the ingest token failed the live equality check.
+            value:
+                results:
+                    - destinationSharingExpanded: true
+                      rewritten:
+                        - entityType: databaseConnection
+                          entityId: warehouse
+                          fieldPath: credentialsSecret
+                      failed: []
+                    - rewritten: []
+                      failed:
+                        - entityType: output
+                          entityId: events
+                          fieldPath: tokenSecret
+                          code: value_mismatch
+        SecretPromotionRewriteExamplesRewrite:
+            summary: Rewrite equivalent GSM references
+            description: Replace active group references with value-equal GSM references. Destination sharing is expanded only when needed; that expansion requires effective workspace folder PATCH permission.
+            value:
+                rewrites:
+                    - from:
+                        type: gsm
+                        folderId: shared-source
+                        secretId: legacy-db
+                      to:
+                        type: gsm
+                        folderId: shared-destination
+                        secretId: canonical-db
+                    - from:
+                        type: gsm
+                        folderId: shared-source
+                        secretId: legacy-token
+                      to:
+                        type: gsm
+                        folderId: shared-destination
+                        secretId: canonical-token
         SecretPromotionScanResponseExamplesScan:
             summary: Scan result
             description: Metadata-only inventory of a Worker Group's legacy secrets, bucketed by disposition. No secret values are returned.
@@ -264347,6 +264620,16 @@ components:
                 detected_datatype: EMAIL
                 pipeline: pipe-a
                 group: default
+        GuardMitigateFindingsResponseExamplesMitigated:
+            summary: Mitigate Guard findings
+            description: Example response for marking the new detections of a datatype and pipeline combination as mitigated.
+            value:
+                success: true
+                message: Detections marked as mitigated
+                detected_datatype: EMAIL
+                pipeline: pipe-a
+                group: default
+                updatedCount: 2
         GuardMitigationJobStartResponseExamplesAccepted:
             summary: Start a Guard mitigation job
             description: Example response for accepting an asynchronous mitigation job. Poll the status endpoint with the returned jobId.
@@ -270787,16 +271070,6 @@ components:
                 format: pkcs12
                 pfx: <base64-encoded .pfx/.p12 file contents>
                 passphrase: example-passphrase
-        UpdateGlobalSecretExamplesCriblBackedCredentialsSecretPartialRequest:
-            summary: Rotate a credentials global secret in the Cribl-managed store
-            description: "Example request body for rotating the password of an existing credentials global secret.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: finance-db
-                secretType: credentials
-                plaintextFields:
-                    username: admin
-                secretValues:
-                    password: N3wSup3rS3cret!
         UpdateGroupExamplesScaleCloudWorkerGroupPartialRequest:
             summary: Scale a Cribl.Cloud Worker Group by updating estimated ingest rate
             description: "Example request body for scaling a Cribl.Cloud Worker Group to handle higher throughput.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
@@ -271020,17 +271293,6 @@ components:
                 disabled: false
                 roles:
                     - admin
-        UpdateAiSessionExamplesContentUpdatePartialRequest:
-            summary: Update session messages
-            description: "Example request body for updating the message history of an AI session.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                messages:
-                    - role: user
-                      content: Help me optimize my pipeline.
-                    - role: assistant
-                      content: I can help with that. What is your current throughput?
-                context:
-                    product: stream
         LakeDatasetBulkUpdateExamplesBulkUpdateRetentionPartialRequest:
             summary: Bulk update the retention period for Lake Datasets
             description: "Example request body for updating the retention periods for the listed Lake Datasets in the Lake that is specified in the request URL.<br/><br/>The request body should include an array of objects: one object for each Lake Dataset to update. Each object in the array must include a Lake Dataset <code>id</code> and the fields to update for that Lake Dataset.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
@@ -305117,7 +305379,7 @@ paths:
                 "403":
                     description: Access Denied
                 "404":
-                    description: App or schedule not found
+                    description: App not found
                 "500":
                     description: Unexpected server error.
                     content:
@@ -306370,7 +306632,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Update a global secret
-            description: "Update the specified global secret in the specified secret folder.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified global secret in the specified secret folder. See the <code>version</code> property for exceptions when omitting a version pin.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated GlobalSecret object.
@@ -306414,8 +306676,10 @@ paths:
                         schema:
                             $ref: "#/components/schemas/GlobalSecretUpdatePartialRequest"
                         examples:
-                            UpdateGlobalSecretExamplesCriblBackedCredentialsSecret:
-                                $ref: "#/components/examples/UpdateGlobalSecretExamplesCriblBackedCredentialsSecretPartialRequest"
+                            PatchGlobalSecretExamplesCriblBackedCredentialsSecret:
+                                $ref: "#/components/examples/PatchGlobalSecretExamplesCriblBackedCredentialsSecret"
+                            PatchGlobalSecretExamplesUnpinTextSecret:
+                                $ref: "#/components/examples/PatchGlobalSecretExamplesUnpinTextSecret"
             parameters:
                 - name: folderId
                   in: path
@@ -312175,7 +312439,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Reload a secret folder
-            description: Re-fetch all secrets in the specified secret folder from its backing secret store. Invalidates the resolved-value cache for the folder and updates <code>lastReloadAt</code>.
+            description: Re-fetch the folder's secrets and update <code>lastReloadAt</code>. On a temporary failure, the previous value can remain available for the same reference.
             responses:
                 "200":
                     description: Returns <code>ISecretFolderReloadResponse</code> for a completed reload. Secrets that could not be fetched are listed in <code>failures</code>; a reload that does not complete returns an error status instead.
@@ -313917,7 +314181,7 @@ paths:
                 - leader
                 - single
             summary: Update an AI session
-            description: "Upsert the specified AI session under the given agent slug.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: Upsert the specified AI session under the given agent slug. A request that includes <code>messages</code> applies a content update, replacing the stored messages and context; a request with only <code>title</code> renames the session without changing its content. A request must include <code>messages</code> or <code>title</code>; fields outside the selected update type are ignored.
             responses:
                 "200":
                     description: The updated Session object.
@@ -313966,15 +314230,17 @@ paths:
                             schema:
                                 $ref: "#/components/schemas/Error"
             requestBody:
-                description: SaveSessionBody object.
+                description: UpdateSessionBody object.
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/SaveSessionBodyPartialRequest"
+                            $ref: "#/components/schemas/UpdateSessionBody"
                         examples:
+                            UpdateAiSessionExamplesRename:
+                                $ref: "#/components/examples/UpdateAiSessionExamplesRename"
                             UpdateAiSessionExamplesContentUpdate:
-                                $ref: "#/components/examples/UpdateAiSessionExamplesContentUpdatePartialRequest"
+                                $ref: "#/components/examples/UpdateAiSessionExamplesContentUpdate"
             parameters:
                 - name: agentSlug
                   in: path
@@ -324768,7 +325034,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/KubeLogsResponse"
+                                $ref: "#/components/schemas/CountedListKubeLogsEvent"
                             examples:
                                 KubeLogsResponseExamplesBrokenEvents:
                                     $ref: "#/components/examples/KubeLogsResponseExamplesBrokenEvents"
@@ -337523,6 +337789,77 @@ paths:
                         examples:
                             SecretPromotionExecuteExamplesExecute:
                                 $ref: "#/components/examples/SecretPromotionExecuteExamplesExecute"
+    /system/secret-promotions/rewrite:
+        post:
+            operationId: createSystemSecretPromotionsRewrite
+            tags:
+                - secrets
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - group
+            summary: Rewrite equivalent GSM references in a group
+            description: Repoints active group configuration references from one global secret to an exactly equal global secret. When needed, destination folder sharing is expanded before config saves and is not rolled back if a save fails. Expansion requires effective workspace folder PATCH permission. Results are returned in request order and report confirmed expansions. Identical pairs share the same result without repeating the rewrite. Secret values are never returned.
+            responses:
+                "200":
+                    description: Ordered results containing rewritten sites and failures for each submitted entry, including value mismatches or denied destination-sharing expansion.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RewriteResult"
+                            examples:
+                                SecretPromotionRewriteResponseExamplesRewrite:
+                                    $ref: "#/components/examples/SecretPromotionRewriteResponseExamplesRewrite"
+                "400":
+                    description: The request is invalid, exceeds the rewrite batch limit, rewrites a secret to itself, assigns multiple destinations to one source, or contains rewrite chains/cycles.
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: The caller lacks permission to run secret promotion for this group, or the caller is an App — Apps cannot access global secret management operations whatever their policies grant.
+                "404":
+                    description: Secret promotion is unavailable for this group.
+                "409":
+                    description: A promotion is already running or the group has uncommitted changes.
+                "423":
+                    description: A covered group write is blocked while the promotion lease is held.
+                "429":
+                    description: ConfigHelper startup is temporarily throttled; retry after the <code>Retry-After</code> interval.
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "503":
+                    description: The ConfigHelper or promotion dependencies are unavailable.
+            requestBody:
+                description: SecretPromotionRewriteBody object.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/SecretPromotionRewriteBody"
+                        examples:
+                            SecretPromotionRewriteExamplesRewrite:
+                                $ref: "#/components/examples/SecretPromotionRewriteExamplesRewrite"
     /system/secret-promotions/scan:
         post:
             operationId: createSystemSecretPromotionsScan
@@ -344087,6 +344424,13 @@ paths:
             responses:
                 "200":
                     description: Confirmation that detections were marked as mitigated, including the count of updated records.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/GuardMitigateFindingsResponse"
+                            examples:
+                                GuardMitigateFindingsResponseExamplesMitigated:
+                                    $ref: "#/components/examples/GuardMitigateFindingsResponseExamplesMitigated"
                 "400":
                     description: Failed validation or malformed input — request body must include <code>datatype</code> and <code>pipeline</code>, or invalid <code>group</code>
                 "401":
