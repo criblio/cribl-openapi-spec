@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.22.0-alpha.1796685076035-900d7abc
+    version: 27.1.1-alpha.1796771537912-6eb5980d
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -80836,6 +80836,10 @@ components:
                 passphrase:
                     type: string
                     description: If the private key is encrypted, the decryption passphrase.
+                format:
+                    type: string
+                    const: pem
+                    description: The supported value is <code>pem</code>. Omit this field, or set it to <code>pem</code>, to supply PEM material. Set it to <code>pkcs12</code> to upload a PKCS#12 bundle instead.
             required:
                 - cert
                 - id
@@ -80850,7 +80854,7 @@ components:
                 format:
                     type: string
                     const: pkcs12
-                    description: The supported value is <code>pkcs12</code>. Omit to upload PEM material instead. PKCS#12 upload is unavailable in FIPS mode.
+                    description: The supported value is <code>pkcs12</code>. Omit this field, or set it to <code>pem</code>, to upload PEM material instead. PKCS#12 upload is unavailable in FIPS mode.
                 id:
                     type: string
                     description: Unique identifier for the Certificate.
@@ -81353,7 +81357,7 @@ components:
                     description: Keeps Collector jobs running if the Leader Node fails. Applies only to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups. to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups.
                 configVersion:
                     type: string
-                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
                 deployingWorkerCount:
                     type: integer
                     description: "Number of Workers or Nodes that are currently deploying the latest configuration version.<br/><br/> **Warning**: Do not change the value of <code>deployingWorkerCount</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
@@ -81395,6 +81399,9 @@ components:
                 maxWorkerAge:
                     type: string
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type: boolean
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type: string
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -81474,6 +81481,9 @@ components:
                 maxWorkerAge:
                     type: string
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type: boolean
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type: string
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -83653,7 +83663,7 @@ components:
                     type:
                         - string
                         - "null"
-                    description: Omit to keep the current Folder; send an empty string or null to use CyberArk's default Folder. On PAM Self-Hosted, nested Folders use the full path from Root with backslashes (<code>\</code>), not forward slashes (<code>/</code>); Privilege Cloud uses Root. Nonempty paths are sent as supplied. Before saving, Cribl reads existing references from the proposed Folder; a failed validation keeps the previous configuration.
+                    description: Omit to keep the current Folder; send an empty string or null to reset the Folder to Root (stored and sent as <code>Folder=Root</code>). On PAM Self-Hosted, nested Folders use the full path from Root with backslashes (<code>\</code>), not forward slashes (<code>/</code>); Privilege Cloud uses Root. Nonempty paths are sent as supplied. Before saving, Cribl reads existing references from the proposed Folder; a failed validation keeps the previous configuration.
                 healthCheckSecretId:
                     type: string
                     description: Object name of an existing secret to retrieve from the configured Safe and Folder on save and during periodic health checks. Omit to preserve the current setting. Send an empty string to clear it and return to a connectivity check that does not verify Safe or Folder access.
@@ -84560,24 +84570,22 @@ components:
                 limit:
                     type: integer
                     description: Pagination limit
-        SaveSessionBody:
+        UpdateSessionBody:
             type: object
             properties:
                 context:
                     type: object
                     additionalProperties: true
-                    description: Arbitrary key-value context to attach to the session.
+                    description: Replacement context for a content update. Omitting it clears the stored context. Ignored for a rename.
                 messages:
                     type: array
                     items:
                         $ref: "#/components/schemas/StoredMessage"
-                    description: Updated list of messages in the session conversation thread.
+                    description: Replacement list of messages. Including it makes the request a content update, which replaces the stored messages and context and ignores <code>title</code>.
                 title:
                     type: string
-                    description: User-facing title for the session. Replaces the auto-derived title when provided.
-            required:
-                - messages
-            title: SaveSessionBody
+                    description: "New user-facing title. Applied only to a rename: a request without <code>messages</code>."
+            title: UpdateSessionBody
         SessionMeta:
             type: object
             properties:
@@ -93328,6 +93336,26 @@ components:
                 - bytesRead
                 - length
             title: SampleFile
+        CountedListKubeLogsEvent:
+            type: object
+            required:
+                - items
+                - count
+            properties:
+                count:
+                    type: integer
+                    description: Total number of items available
+                items:
+                    type: array
+                    description: The list of items returned in this response.
+                    items:
+                        $ref: "#/components/schemas/KubeLogsEvent"
+                offset:
+                    type: integer
+                    description: Zero-based index of the first returned item within the full result set. Always present; defaults to 0.
+                limit:
+                    type: integer
+                    description: Maximum number of items included in this response. Always present; the page size when this operation pages its response, otherwise the number of items returned.
         KubeLogsEvent:
             type: object
             additionalProperties: true
@@ -93348,11 +93376,6 @@ components:
                     type: string
                     description: Kubernetes Pod name associated with the log event.
             title: KubeLogsEvent
-        KubeLogsResponse:
-            type: array
-            items:
-                $ref: "#/components/schemas/KubeLogsEvent"
-            title: KubeLogsResponse
         KubeLogsRequest:
             type: object
             properties:
@@ -94330,6 +94353,39 @@ components:
             items:
                 $ref: "#/components/schemas/EdgeHostProcessResponse"
             title: EdgeHostProcessSnapshot
+        CountedListAgentWorkspaceFile:
+            type: object
+            required:
+                - items
+                - count
+            properties:
+                count:
+                    type: integer
+                    description: Total number of items available
+                items:
+                    type: array
+                    description: The list of items returned in this response.
+                    items:
+                        $ref: "#/components/schemas/AgentWorkspaceFile"
+                offset:
+                    type: integer
+                    description: Zero-based index of the first returned item within the full result set. Always present; defaults to 0.
+                limit:
+                    type: integer
+                    description: Maximum number of items included in this response. Always present; the page size when this operation pages its response, otherwise the number of items returned.
+        AgentWorkspaceFile:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: Path of the file relative to the workspace root, as POSIX segments.
+                size:
+                    type: number
+                    description: Size of the file in bytes.
+            required:
+                - path
+                - size
+            title: AgentWorkspaceFile
         GatewayClientKeyCreation:
             type: object
             properties:
@@ -96953,6 +97009,8 @@ components:
                 type:
                     $ref: "#/components/schemas/CluiType"
                     description: Type of resource that the search result represents.
+                    examples:
+                        - pipeline
             required:
                 - category
                 - type
@@ -97220,6 +97278,9 @@ components:
                         metricsSpreadDelayMs:
                             type: integer
                             description: Planned delay (ms) applied by a persistent Stream worker before sending closed 60s metric buckets, or 0 when disabled.
+                        metricsSpreadEnabled:
+                            type: boolean
+                            description: Whether closed-bucket metrics spread is currently enabled on this Stream worker.
                         policyRev:
                             type: string
                             description: Current policies revision string.
@@ -101563,6 +101624,152 @@ components:
             required:
                 - candidateIds
             title: SecretPromotionExecuteBody
+        DedupRewriteFailureCode:
+            type: string
+            enum:
+                - no_matching_site
+                - reference_type_mismatch
+                - access_denied
+                - secret_unavailable
+                - value_mismatch
+                - sharing_failed
+                - config_write_failed
+            title: DedupRewriteFailureCode
+            x-speakeasy-unknown-values: allow
+        DedupRewriteFailure:
+            type: object
+            properties:
+                code:
+                    $ref: "#/components/schemas/DedupRewriteFailureCode"
+                    description: Stable safe code describing why this site or entry was not rewritten.
+                entityId:
+                    type: string
+                    description: Entity id when a matching site exists.
+                entityType:
+                    $ref: "#/components/schemas/ScanEntityType"
+                    description: Configuration entity family when a matching site exists.
+                fieldPath:
+                    type: string
+                    description: Config-relative path when a matching site exists.
+                packId:
+                    type: string
+                    description: Loaded pack when a matching site exists.
+            required:
+                - code
+            title: DedupRewriteFailure
+        DedupRewriteSiteOutcome:
+            type: object
+            properties:
+                entityId:
+                    type: string
+                    description: Id of the input, output, saved job, or database connection.
+                entityType:
+                    $ref: "#/components/schemas/ScanEntityType"
+                    description: Configuration entity family containing the rewritten reference.
+                fieldPath:
+                    type: string
+                    description: Config-relative path of the rewritten secret reference.
+                packId:
+                    type: string
+                    description: Loaded pack containing the entity, when applicable.
+            required:
+                - entityId
+                - entityType
+                - fieldPath
+            title: DedupRewriteSiteOutcome
+        DedupRewriteEntryResult:
+            type: object
+            properties:
+                destinationSharingExpanded:
+                    type: boolean
+                    const: true
+                    description: True when this entry is confirmed to have added the group to the destination folder's sharing. The grant applies to the entire folder and remains if a config save fails. Omitted when no expansion was confirmed for this entry.
+                failed:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DedupRewriteFailure"
+                    description: Safe per-site or per-entry failures; never includes secret references or values.
+                rewritten:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DedupRewriteSiteOutcome"
+                    description: Sites whose active reference now points to the equal destination secret.
+            required:
+                - failed
+                - rewritten
+            title: DedupRewriteEntryResult
+        RewriteResult:
+            type: object
+            properties:
+                results:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DedupRewriteEntryResult"
+                    description: One result for each submitted rewrite, in request order. Identical pairs have identical outcomes.
+            required:
+                - results
+            title: RewriteResult
+        SecretPromotionRewriteBody:
+            type: object
+            required:
+                - rewrites
+            additionalProperties: false
+            description: Directional GSM reference swaps. Only the declared fields are accepted.
+            properties:
+                rewrites:
+                    type: array
+                    minItems: 1
+                    description: At most 100 submitted entries. A secret cannot be rewritten to itself, chains, cycles, or conflicting destinations are rejected. Repeated pairs share the same outcome but each receives a result.
+                    items:
+                        type: object
+                        required:
+                            - from
+                            - to
+                        additionalProperties: false
+                        properties:
+                            from:
+                                type: object
+                                required:
+                                    - type
+                                    - folderId
+                                    - secretId
+                                additionalProperties: false
+                                properties:
+                                    type:
+                                        type: string
+                                        const: gsm
+                                        description: The supported reference kind for secret deduplication.
+                                    folderId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Folder id containing the global secret.
+                                    secretId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Id of the global secret.
+                                description: Existing active GSM reference to replace.
+                            to:
+                                type: object
+                                required:
+                                    - type
+                                    - folderId
+                                    - secretId
+                                additionalProperties: false
+                                properties:
+                                    type:
+                                        type: string
+                                        const: gsm
+                                        description: The supported reference kind for secret deduplication.
+                                    folderId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Folder id containing the global secret.
+                                    secretId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]+$
+                                        description: Id of the global secret.
+                                description: Destination GSM reference with a freshly verified equal value.
+            title: SecretPromotionRewriteBody
         AlreadyPromotedSecret:
             type: object
             properties:
@@ -101989,7 +102196,7 @@ components:
                     description: Keeps Collector jobs running if the Leader Node fails. Applies only to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups. to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups.
                 configVersion:
                     type: string
-                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
                 deployingWorkerCount:
                     type: integer
                     description: "Number of Workers or Nodes that are currently deploying the latest configuration version.<br/><br/> **Warning**: Do not change the value of <code>deployingWorkerCount</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
@@ -102034,6 +102241,9 @@ components:
                 maxWorkerAge:
                     type: string
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type: boolean
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type: string
                     description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -103778,6 +103988,8 @@ components:
                 gitOps:
                     $ref: "#/components/schemas/GitOpsType"
                     description: "Git operations mode.<br/><br/> <code>none</code>: Disable GitOps automation<br/> <code>push</code>: Push changes to the remote repository<br/> <code>pull</code>: Periodically pull changes from the remote repository."
+                    examples:
+                        - push
             required:
                 - gitOps
             title: GitOpsUpdateRequest
@@ -104580,6 +104792,10 @@ components:
                     type: object
                     additionalProperties: true
                     description: JSON request body schema, with references resolved a few levels deep and prose shortened.
+                responseBody:
+                    type: object
+                    additionalProperties: true
+                    description: JSON schema of the operation's successful response, compacted as <code>requestBody</code> is. Absent when the operation declares no JSON response. Either schema carries a <code>$comment</code> when it leaves fields out.
                 specPath:
                     type: string
                     description: Path as the OpenAPI document spells it, without its mount.
@@ -238090,6 +238306,74 @@ components:
                     items:
                         type: string
             title: BannerMessagePartialRequest
+        CertificateUploadRequestPartialRequest:
+            oneOf:
+                - $ref: "#/components/schemas/CertificatePemUploadPartialRequest"
+                - $ref: "#/components/schemas/CertificatePkcs12UploadPartialRequest"
+                  required:
+                    - format
+                    - pfx
+            title: CertificateUploadRequestPartialRequest
+            x-cribl-patch-required-fields:
+                - pfx
+        CertificatePemUploadPartialRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: Unique identifier for the certificate.
+                description:
+                    type:
+                        - string
+                        - "null"
+                    description: Brief description of the certificate.
+                cert:
+                    type: string
+                    description: Certificate in PEM format:<br/><br/> Base64-encoded data enclosed by <code>-----BEGIN CERTIFICATE-----</code> and <code>-----END CERTIFICATE-----</code> delimiters.<br/><br/> If you need to provide a chain, concatenate multiple certificates in a single JSON string, each beginning and ending with its own delimiters.
+                privKey:
+                    type: string
+                    description: Private key for the certificate in PEM format:<br/><br/> Base64-encoded data enclosed by the appropriate delimiters for the key type, such as <code>-----BEGIN RSA PRIVATE KEY-----</code> and <code>-----END RSA PRIVATE KEY-----</code>.<br/><br/> Responses do not include the <code>privKey</code> value.
+                ca:
+                    type:
+                        - string
+                        - "null"
+                    description: Certificate Authority (CA) certificate in PEM format:<br/><br/> Base64-encoded data enclosed by <code>-----BEGIN CERTIFICATE-----</code> and <code>-----END CERTIFICATE-----</code> delimiters.<br/><br/> If you need to provide a chain, concatenate multiple CA certificates in a single JSON string, each beginning and ending with its own delimiters.
+                passphrase:
+                    type:
+                        - string
+                        - "null"
+                    description: If the private key is encrypted, the decryption passphrase.
+                format:
+                    type: string
+                    const: pem
+                    description: The supported value is <code>pem</code>. Omit this field, or set it to <code>pem</code>, to supply PEM material. Set it to <code>pkcs12</code> to upload a PKCS#12 bundle instead.
+            title: CertificatePemUploadPartialRequest
+            additionalProperties: false
+        CertificatePkcs12UploadPartialRequest:
+            type: object
+            properties:
+                description:
+                    type:
+                        - string
+                        - "null"
+                    description: Brief description of the Certificate.
+                format:
+                    type: string
+                    const: pkcs12
+                    description: The supported value is <code>pkcs12</code>. Omit this field, or set it to <code>pem</code>, to upload PEM material instead. PKCS#12 upload is unavailable in FIPS mode.
+                id:
+                    type: string
+                    description: Unique identifier for the Certificate.
+                passphrase:
+                    type:
+                        - string
+                        - "null"
+                    description: ASCII-only password for the PKCS#12 bundle, if it has one. Passwords that contain non-ASCII characters are rejected. Providing a nonempty <code>passphrase</code> value encrypts the stored PEM private key and becomes the key's passphrase.
+                pfx:
+                    type: string
+                    description: Base64-encoded contents of a DER-encoded <code>.pfx</code> or <code>.p12</code> bundle that contains an RSA private key and its certificate. Maximum size for the decoded bundle is 1 MiB.<br/><br/> Cribl stores the leaf and intermediate certificates as <code>cert</code> and stores a verified self-signed root, if included, as <code>ca</code>. Do not supply <code>ca</code> separately.<br/><br/> When replacing a Certificate that already has a CA, the bundle must include a root CA. To remove the existing CA, update the Certificate using PEM format.
+            title: CertificatePkcs12UploadPartialRequest
+            additionalProperties: false
         GlobalSecretUpdatePartialRequest:
             type: object
             properties:
@@ -238239,7 +238523,7 @@ components:
                     type:
                         - string
                         - "null"
-                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
                 deployingWorkerCount:
                     type:
                         - integer
@@ -238364,6 +238648,11 @@ components:
                         - string
                         - "null"
                     description: Maximum duration a Worker or Node can remain disconnected before the Leader removes it. The value is a numeral with units, such as <code>8h</code>, <code>5d</code>, <code>1w</code>.
+                metricsSpreadEnabled:
+                    type:
+                        - boolean
+                        - "null"
+                    description: When <code>false</code>, disables deterministic staggering of closed 60s metric bucket sends on Stream Worker Nodes in this group. Defaults to <code>true</code>.
                 name:
                     type:
                         - string
@@ -239022,26 +239311,6 @@ components:
                         - "null"
                     description: Epoch seconds when the user accepted the Terms of Service.
             title: CloudMetadataPartialRequest
-        SaveSessionBodyPartialRequest:
-            type: object
-            properties:
-                context:
-                    description: Arbitrary key-value context to attach to the session.
-                    anyOf:
-                        - type: object
-                          additionalProperties: true
-                        - type: "null"
-                messages:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/StoredMessage"
-                    description: Updated list of messages in the session conversation thread.
-                title:
-                    type:
-                        - string
-                        - "null"
-                    description: User-facing title for the session. Replaces the auto-derived title when provided.
-            title: SaveSessionBodyPartialRequest
         CriblLakeDatasetUpdatePartialRequest:
             type: object
             properties:
@@ -260489,6 +260758,29 @@ components:
                 items:
                     - type: inputs
                       id: my-http-source
+        UpdateCertificatePartialExamplesUpdateDescription:
+            summary: Update only the description of a Certificate
+            description: Example request body for updating the description of an existing Certificate, leaving its certificate material unchanged.
+            value:
+                description: Production TLS certificate
+        UpdateCertificatePartialExamplesAddCaChain:
+            summary: Add a CA chain to a Certificate
+            description: Example request body for adding a Certificate Authority (CA) certificate chain to an existing Certificate.
+            value:
+                ca: |-
+                    -----BEGIN CERTIFICATE-----
+                    MIIBxTCCAWugAwIBAgIUA...
+                    -----END CERTIFICATE-----
+                    -----BEGIN CERTIFICATE-----
+                    nMIIBxTCCAWugAwIBAgIUB...
+                    -----END CERTIFICATE-----
+        UpdateCertificatePartialExamplesReplaceWithPkcs12Bundle:
+            summary: Replace a Certificate with a PKCS#12 bundle
+            description: Example request body for replacing an existing Certificate with a PKCS#12 bundle. The bundle supplies the complete identity, so the stored certificate material is replaced rather than merged.
+            value:
+                format: pkcs12
+                pfx: <base64-encoded .pfx/.p12 file contents>
+                passphrase: example-passphrase
         FeaturesResponseExamplesFeature:
             summary: Get a feature
             description: Example response for getting a feature in the response <code>items</code> array.
@@ -260775,6 +261067,18 @@ components:
                 incompatibleWorkerCount: 0
                 deployingWorkerCount: 0
                 lookupDeployments: []
+        UpdateGroupPartialExamplesScaleCloudWorkerGroup:
+            summary: Scale a Cribl.Cloud Worker Group by updating estimated ingest rate
+            description: Example request body for scaling a Cribl.Cloud Worker Group to handle higher throughput.
+            value:
+                description: Scaled Worker Group with estimated ingest rate of 4096 (48 MB/s, 21 Worker Processes) for increased capacity
+                estimatedIngestRate: 4096
+        UpdateGroupPartialExamplesUpdateOnPremWorkerGroup:
+            summary: Update a customer-managed Worker Group
+            description: Example request body for enabling remote access on a customer-managed Worker Group.
+            value:
+                description: Updated customer-managed Worker Group with remote access enabled
+                workerRemoteAccess: true
         AclGetTeamsResponseExamplesSuccess:
             summary: List Team ACL for a Group
             description: Example response for listing the Team access control list (ACL) for a Group.<br/><br/>The response includes only Teams with explicit access assignments on the Group, not access granted individually to Team Members or through inheritance.
@@ -261965,7 +262269,7 @@ components:
                     folder: Root\Finance\APIs
         UpdateSecretStoreExamplesClearCyberArkCcpFolder:
             summary: Clear a CyberArk CCP Folder
-            description: Remove the Folder from an existing CyberArk CCP secret store so it uses CyberArk's default Folder.
+            description: Reset the Folder on an existing CyberArk CCP secret store to Root.
             value:
                 id: cyberark-prod
                 type: cyberark-ccp
@@ -261973,7 +262277,7 @@ components:
                     folder: ""
         UpdateSecretStoreExamplesClearCyberArkCcpFolderWithNull:
             summary: Clear a CyberArk CCP Folder with null
-            description: Use CyberArk's default Folder after an existing store no longer needs its configured Folder.
+            description: Reset the Folder to Root after an existing store no longer needs its configured Folder.
             value:
                 id: cyberark-prod
                 type: cyberark-ccp
@@ -262306,6 +262610,22 @@ components:
                     displayCreatedBy: Alice
                 version: 3
                 shares: []
+                messages:
+                    - role: user
+                      content: Help me optimize my pipeline.
+                    - role: assistant
+                      content: I can help with that. What is your current throughput?
+                context:
+                    product: stream
+        UpdateAiSessionExamplesRename:
+            summary: Rename an AI session
+            description: Example request body for renaming an AI session without changing its messages or context.
+            value:
+                title: Pipeline tuning
+        UpdateAiSessionExamplesContentUpdate:
+            summary: Update session messages
+            description: Example request body for updating the message history of an AI session.
+            value:
                 messages:
                     - role: user
                       content: Help me optimize my pipeline.
@@ -264636,10 +264956,14 @@ components:
             summary: Return broken log events from a container
             description: Example response for returning log lines broken into events from a Kubernetes container.
             value:
-                - _raw: 2024-01-15T10:00:00.123Z INFO Started application
-                  kube_pod: my-pod-abc123
-                  kube_namespace: default
-                  kube_container: my-container
+                items:
+                    - _raw: 2024-01-15T10:00:00.123Z INFO Started application
+                      kube_pod: my-pod-abc123
+                      kube_namespace: default
+                      kube_container: my-container
+                count: 1
+                offset: 0
+                limit: 1
         KubeLogsBadRequestResponseExamplesInvalidBody:
             summary: Return a bad request for kube logs
             description: Example response for returning a validation error when the request body is invalid.
@@ -264945,6 +265269,26 @@ components:
                     - edge
                   container: docker-abc123
                   container_name: edge-collector
+        ListAgentWorkspaceFilesV2ResponseExamplesAgentWorkspaceFiles:
+            summary: List the files in an agent workspace
+            description: A workspace a session saved a note and a Python source file to.
+            value:
+                items:
+                    - path: notes.md
+                      size: 1024
+                    - path: src/report.py
+                      size: 8192
+                count: 2
+                offset: 0
+                limit: 2
+        ListAgentWorkspaceFilesV2ResponseExamplesNoFiles:
+            summary: List the files in an agent workspace that holds none
+            description: An empty result, which is what a workspace no session has saved anything to reads.
+            value:
+                items: []
+                count: 0
+                offset: 0
+                limit: 0
         CreateGatewayClientResponseExamplesCreated:
             summary: Create a client key and receive its plaintext once
             description: The plaintext key appears only in this response; later reads return its prefix.
@@ -266398,8 +266742,8 @@ components:
                 database: default
                 tableName: events
         CluiListResponseExamplesCluiList:
-            summary: Search the CLI for pipelines and Sources
-            description: Example response for searching the CLI, returning matching Pipelines and Sources.
+            summary: Search the CLUI for Pipelines and Sources
+            description: Example response for searching the CLUI, returning matching Pipelines and Sources.
             value:
                 count: 2
                 items:
@@ -266412,6 +266756,30 @@ components:
                       id: splunk_hec_in
                 offset: 0
                 limit: 20
+        CluiBadRequestResponseExamplesMissingGroupId:
+            summary: Reject a search without a Worker Group
+            description: Example response for rejecting a search in a Distributed deployment that does not specify a Worker Group or Edge Fleet.
+            value:
+                status: error
+                message: Missing required query arg "groupId"
+        CluiNotFoundResponseExamplesUnknownGroup:
+            summary: Reject a search in an unknown Worker Group
+            description: Example response for rejecting a search whose Worker Group or Edge Fleet does not exist.
+            value:
+                status: error
+                message: Group my-group not found
+        CluiTooManyRequestsResponseExamplesConfigHelperBusy:
+            summary: Defer a search while the Leader is busy
+            description: Example response for deferring a search because the Leader cannot start the Worker Group's configuration service yet.
+            value:
+                status: error
+                message: Config helper cannot be booted because too many boots are already in flight (4 in flight, max 4)
+        CluiServiceUnavailableResponseExamplesConfigHelperStarting:
+            summary: Defer a search while configuration services start
+            description: Example response for deferring a search because the Worker Group's configuration service is not available yet.
+            value:
+                status: error
+                message: Config helper pool not initalized yet. Please retry in a minute.
         RotateTokenBatchResponseExamplesRotatedMultipleNodes:
             summary: Rotate the provisioning token on multiple nodes
             description: Example response for rotating the provisioning token on multiple Worker, Edge, or Outpost Nodes by ID.
@@ -268011,6 +268379,44 @@ components:
                     - s3-manual:apiKey
                     - s3-manual:secretKey
                     - splunk-hec:token
+        SecretPromotionRewriteResponseExamplesRewrite:
+            summary: Show rewrite outcomes in request order
+            description: The warehouse reference was rewritten after expanding folder sharing, but the ingest token failed the live equality check.
+            value:
+                results:
+                    - destinationSharingExpanded: true
+                      rewritten:
+                        - entityType: databaseConnection
+                          entityId: warehouse
+                          fieldPath: credentialsSecret
+                      failed: []
+                    - rewritten: []
+                      failed:
+                        - entityType: output
+                          entityId: events
+                          fieldPath: tokenSecret
+                          code: value_mismatch
+        SecretPromotionRewriteExamplesRewrite:
+            summary: Rewrite equivalent GSM references
+            description: Replace active group references with value-equal GSM references. Destination sharing is expanded only when needed; that expansion requires effective workspace folder PATCH permission.
+            value:
+                rewrites:
+                    - from:
+                        type: gsm
+                        folderId: shared-source
+                        secretId: legacy-db
+                      to:
+                        type: gsm
+                        folderId: shared-destination
+                        secretId: canonical-db
+                    - from:
+                        type: gsm
+                        folderId: shared-source
+                        secretId: legacy-token
+                      to:
+                        type: gsm
+                        folderId: shared-destination
+                        secretId: canonical-token
         SecretPromotionScanResponseExamplesScan:
             summary: Scan result
             description: Metadata-only inventory of a Worker Group's legacy secrets, bucketed by disposition. No secret values are returned.
@@ -268368,7 +268774,7 @@ components:
             summary: Get Git settings with HTTPS remote
             description: Example response for getting Git integration settings configured with an HTTPS remote.
             value:
-                authType: https
+                authType: basic
                 remote: https://github.com/example/config-repo.git
                 user: git-user
                 gitOps: push
@@ -268518,11 +268924,23 @@ components:
             summary: Update Git settings with HTTPS remote
             description: Example response for updating Git integration settings to use an HTTPS remote.
             value:
-                authType: https
+                authType: basic
                 remote: https://github.com/example/config-repo.git
                 user: git-user
                 gitOps: push
                 defaultCommitMessage: Cribl config update
+        UpdateGitSettingsBadRequestResponseExamplesManagedByEnvironment:
+            summary: Reject a Git settings change managed by environment variables
+            description: Example response for rejecting a Git settings change while environment variables control the Git configuration.
+            value:
+                status: error
+                message: Changing git settings is disabled while vars=[CRIBL_GIT_REMOTE] are defined
+        GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders:
+            summary: Reject enabling GitOps while Global Secret folders exist
+            description: Example response for rejecting a request to enable GitOps while Global Secret folders exist.
+            value:
+                status: error
+                message: "Cannot enable GitOps while Global Secret folders exist or the built-in cribl-apps folder holds secrets: native secret values are stored outside Git and cannot be promoted across environments. Remove all Global Secret folders and delete the secrets in the cribl-apps folder (or migrate those credentials) before enabling GitOps."
         UpdateInsightsSettingsResponseExamplesEnableCollection:
             summary: Update Cribl Insights settings
             description: Example response for updating Cribl Insights data collection settings.
@@ -268578,6 +268996,24 @@ components:
             description: Example response for submitting a GitOps mode that is already in effect, which leaves the deployment unchanged.
             value:
                 message: no update required
+        UpdateGitOpsBadRequestResponseExamplesV2MissingGitOps:
+            summary: Reject a GitOps change without a mode
+            description: Example response for rejecting a GitOps mode change whose request body does not specify <code>gitOps</code>.
+            value:
+                status: error
+                message: gitOps required
+        UpdateGitOpsBadRequestResponseExamplesV2UnsupportedGitOps:
+            summary: Reject an unsupported GitOps mode
+            description: Example response for rejecting a GitOps mode change whose <code>gitOps</code> value is not supported.
+            value:
+                status: error
+                message: "gitOps must be one of: none, push"
+        UpdateGitOpsUnavailableResponseExamplesGitUnavailable:
+            summary: Reject a GitOps change when Git is unavailable
+            description: Example response for rejecting a GitOps mode change on a deployment where Git versioning is not available.
+            value:
+                status: error
+                message: git is not available
         UpdateGitOpsExamplesEnablePush:
             summary: Enable GitOps push mode
             description: Example request body for enabling GitOps push mode so that configuration commits are pushed to the remote repository.
@@ -268880,7 +269316,7 @@ components:
                       readOnly: false
         RestApiLookupResponseExamplesOperation:
             summary: Describe one operation
-            description: "Answer for path=/system/inputs&method=GET: one operation with the parameters it takes, and the request body schema when it takes one."
+            description: "Answer for path=/system/inputs&method=GET: one operation with the parameters it takes, the request body schema when it takes one, and the schema of its successful response."
             value:
                 method: GET
                 paths:
@@ -268897,6 +269333,21 @@ components:
                       in: query
                       type: string
                       description: Restricts the response to one Source type.
+                responseBody:
+                    $comment: Fields under a $ref, and properties listed by name only, are too deep to show here.
+                    type: object
+                    properties:
+                        count:
+                            type: number
+                            description: Number of Sources in items.
+                        items:
+                            type: array
+                            items:
+                                type: object
+                                properties:
+                                    - id
+                                    - type
+                                    - disabled
         WebSearchResponseExamplesResults:
             summary: Search the web
             description: "Answer for query=okta system log api&numResults=1: pages from any site."
@@ -279171,71 +279622,6 @@ components:
                 type: custom
                 link: https://status.example.com
                 linkDisplay: Status Page
-        UpdateCertificateExamplesUpdateCertPartialRequest:
-            summary: Add a CA chain to a Certificate
-            description: "Example request body for adding a Certificate Authority (CA) certificate chain to an existing Certificate.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: my-cert
-                description: Production TLS certificate
-                cert: |-
-                    -----BEGIN CERTIFICATE-----
-                    MIIBxTCCAWugAwIBAgIUE...
-                    -----END CERTIFICATE-----
-                privKey: |-
-                    -----BEGIN PRIVATE KEY-----
-                    MIIEvQIBADANBgkqhki...
-                    -----END PRIVATE KEY-----
-                ca: |-
-                    -----BEGIN CERTIFICATE-----
-                    MIIBxTCCAWugAwIBAgIUA...
-                    -----END CERTIFICATE-----
-                    -----BEGIN CERTIFICATE-----
-                    nMIIBxTCCAWugAwIBAgIUB...
-                    -----END CERTIFICATE-----
-        UpdateCertificateExamplesReplaceWithPkcs12BundlePartialRequest:
-            summary: Replace a Certificate with a PKCS#12 bundle
-            description: "Example request body for replacing an existing Certificate with a PKCS#12 bundle.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: my-cert
-                description: Example TLS certificate
-                format: pkcs12
-                pfx: <base64-encoded .pfx/.p12 file contents>
-                passphrase: example-passphrase
-        UpdateGroupExamplesScaleCloudWorkerGroupPartialRequest:
-            summary: Scale a Cribl.Cloud Worker Group by updating estimated ingest rate
-            description: "Example request body for scaling a Cribl.Cloud Worker Group to handle higher throughput.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: goatCloudIanWg
-                name: goatcloudianwg
-                description: Scaled Worker Group with estimated ingest rate of 4096 (48 MB/s, 21 Worker Processes) for increased capacity
-                cloud:
-                    provider: aws
-                    region: us-west-2
-                workerRemoteAccess: true
-                type: stream
-                onPrem: false
-                estimatedIngestRate: 4096
-                provisioned: true
-                configVersion: abc1234
-                workerCount: 3
-                incompatibleWorkerCount: 0
-                deployingWorkerCount: 0
-                lookupDeployments: []
-        UpdateGroupExamplesUpdateOnPremWorkerGroupPartialRequest:
-            summary: Update a customer-managed Worker Group
-            description: "Example request body for updating a customer-managed Worker Group.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: goatOnPremIanWg
-                name: goatonpremianwg
-                description: Updated customer-managed Worker Group with remote access enabled
-                workerRemoteAccess: true
-                type: stream
-                onPrem: true
-                configVersion: abc1234
-                workerCount: 5
-                incompatibleWorkerCount: 0
-                deployingWorkerCount: 0
-                lookupDeployments: []
         UpdateKeyExamplesUpdateKeyPartialRequest:
             summary: Update an encryption key
             description: "Example request body for updating an existing encryption key to extend its expiration.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
@@ -279424,17 +279810,6 @@ components:
                 disabled: false
                 roles:
                     - admin
-        UpdateAiSessionExamplesContentUpdatePartialRequest:
-            summary: Update session messages
-            description: "Example request body for updating the message history of an AI session.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                messages:
-                    - role: user
-                      content: Help me optimize my pipeline.
-                    - role: assistant
-                      content: I can help with that. What is your current throughput?
-                context:
-                    product: stream
         LakeDatasetBulkUpdateExamplesBulkUpdateRetentionPartialRequest:
             summary: Bulk update the retention period for Lake Datasets
             description: "Example request body for updating the retention periods for the listed Lake Datasets in the Lake that is specified in the request URL.<br/><br/>The request body should include an array of objects: one object for each Lake Dataset to update. Each object in the array must include a Lake Dataset <code>id</code> and the fields to update for that Lake Dataset.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
@@ -279840,9 +280215,9 @@ components:
                 searchBase: ou=users,dc=example,dc=com
         UpdateGitSettingsExamplesHttpsRemotePartialRequest:
             summary: Configure a remote Git repository over HTTPS
-            description: "Example request body for configuring a remote Git repository using HTTPS authentication.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Example request body for configuring a remote Git repository over HTTPS with basic authentication.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             value:
-                authType: https
+                authType: basic
                 remote: https://github.com/example/config-repo.git
                 user: git-user
                 password: ghp_exampletoken
@@ -280140,7 +280515,6 @@ tags:
         - searchGroup
     - name: datasetViews
       description: Actions related to Dataset Views
-      x-cribl-internal: true
       x-cribl-availability: cloud
       x-cribl-api-context:
         - searchGroup
@@ -314262,7 +314636,7 @@ paths:
                 "403":
                     description: Access Denied
                 "404":
-                    description: App or schedule not found
+                    description: App not found
                 "500":
                     description: Unexpected server error.
                     content:
@@ -314761,7 +315135,7 @@ paths:
                             schema:
                                 type: string
                 "400":
-                    description: Failed validation or malformed input — invalid PEM material, PKCS#12 bundle, or passphrase
+                    description: Failed validation or malformed input — invalid PEM material, PKCS#12 bundle, or passphrase; an unsupported <code>format</code> value; a <code>pfx</code> supplied without <code>format</code> set to <code>pkcs12</code>; or PEM material supplied alongside a PKCS#12 bundle
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -314979,7 +315353,7 @@ paths:
                 - node
                 - single
             summary: Update a Certificate
-            description: "Update the specified Certificate.<br/><br/>A PKCS#12 upload (with <code>format</code> set to <code>pkcs12</code>) replaces the certificate material. Include a verified root CA in the bundle when replacing a Certificate that has a CA. For a successful PKCS#12 replacement, omitted fields are removed rather than retained.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified Certificate.<br/><br/>A PKCS#12 upload is never merged field by field: it replaces the certificate material and removes every field that the bundle and the request body do not supply, <code>description</code> included. Include a verified root CA in the bundle when replacing a Certificate that has a CA. A PKCS#12 bundle supplies the complete certificate identity, so do not include separate PEM material in the same request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated Certificate object.
@@ -314991,7 +315365,7 @@ paths:
                                 CertificateResponseExamplesCertificate:
                                     $ref: "#/components/examples/CertificateResponseExamplesCertificate"
                 "400":
-                    description: Failed validation or malformed input — invalid PEM material, PKCS#12 bundle, or passphrase
+                    description: Failed validation or malformed input — invalid PEM material, PKCS#12 bundle, or passphrase; an unsupported <code>format</code> value; a <code>pfx</code> supplied without <code>format</code> set to <code>pkcs12</code>; PEM material supplied alongside a PKCS#12 bundle; or a request body field the operation does not support
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -315023,12 +315397,14 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/CertificateUploadRequest"
+                            $ref: "#/components/schemas/CertificateUploadRequestPartialRequest"
                         examples:
-                            UpdateCertificateExamplesUpdateCert:
-                                $ref: "#/components/examples/UpdateCertificateExamplesUpdateCertPartialRequest"
-                            UpdateCertificateExamplesReplaceWithPkcs12Bundle:
-                                $ref: "#/components/examples/UpdateCertificateExamplesReplaceWithPkcs12BundlePartialRequest"
+                            UpdateCertificatePartialExamplesUpdateDescription:
+                                $ref: "#/components/examples/UpdateCertificatePartialExamplesUpdateDescription"
+                            UpdateCertificatePartialExamplesAddCaChain:
+                                $ref: "#/components/examples/UpdateCertificatePartialExamplesAddCaChain"
+                            UpdateCertificatePartialExamplesReplaceWithPkcs12Bundle:
+                                $ref: "#/components/examples/UpdateCertificatePartialExamplesReplaceWithPkcs12Bundle"
             parameters:
                 - name: id
                   in: path
@@ -316135,7 +316511,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Update a Worker Group, Outpost Group, or Edge Fleet
-            description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>Cribl sets <code>configVersion</code> only when you deploy a commit with <code>POST /products/{product}/groups/{id}/deploy</code>, and keeps the deployed value when a request body leaves <code>configVersion</code> out.<br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated ConfigGroup object.
@@ -316147,7 +316523,7 @@ paths:
                                 GroupUpdateResponseExamplesWorkerGroup:
                                     $ref: "#/components/examples/GroupUpdateResponseExamplesWorkerGroup"
                 "400":
-                    description: Failed validation or malformed input — Invalid update payload, including read-only field mutations or invalid cloud/on-prem configuration.
+                    description: Failed validation or malformed input — Invalid update payload, including a <code>configVersion</code> that does not identify the deployed configuration version, other read-only field mutations, or invalid cloud/on-prem configuration. Leave <code>configVersion</code> out of the request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl also accepts a leading portion of that value when the deployed version is a single commit hash. To change the deployed version, use <code>POST /products/{product}/groups/{id}/deploy</code>.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -316163,6 +316539,8 @@ paths:
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
                     description: Operation forbidden — This Worker Group size is not available for the organization.
+                "404":
+                    description: Worker Group, Outpost Group, or Edge Fleet not found.
                 "409":
                     description: "Request conflicts with current resource state — Cribl.Cloud cannot change the Worker Group size yet: another infrastructure change for it is in progress, it is not yet known to Cribl.Cloud, or infrastructure updates are blocked for the organization."
                 "500":
@@ -316181,10 +316559,10 @@ paths:
                         schema:
                             $ref: "#/components/schemas/ConfigGroupPartialRequest"
                         examples:
-                            UpdateGroupExamplesScaleCloudWorkerGroup:
-                                $ref: "#/components/examples/UpdateGroupExamplesScaleCloudWorkerGroupPartialRequest"
-                            UpdateGroupExamplesUpdateOnPremWorkerGroup:
-                                $ref: "#/components/examples/UpdateGroupExamplesUpdateOnPremWorkerGroupPartialRequest"
+                            UpdateGroupPartialExamplesScaleCloudWorkerGroup:
+                                $ref: "#/components/examples/UpdateGroupPartialExamplesScaleCloudWorkerGroup"
+                            UpdateGroupPartialExamplesUpdateOnPremWorkerGroup:
+                                $ref: "#/components/examples/UpdateGroupPartialExamplesUpdateOnPremWorkerGroup"
             parameters:
                 - name: product
                   in: path
@@ -323411,7 +323789,7 @@ paths:
                 - leader
                 - single
             summary: Update an AI session
-            description: "Upsert the specified AI session under the given agent slug.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: Upsert the specified AI session under the given agent slug. A request that includes <code>messages</code> applies a content update, replacing the stored messages and context; a request with only <code>title</code> renames the session without changing its content. A request must include <code>messages</code> or <code>title</code>; fields outside the selected update type are ignored.
             responses:
                 "200":
                     description: The updated Session object.
@@ -323460,15 +323838,17 @@ paths:
                             schema:
                                 $ref: "#/components/schemas/Error"
             requestBody:
-                description: SaveSessionBody object.
+                description: UpdateSessionBody object.
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/SaveSessionBodyPartialRequest"
+                            $ref: "#/components/schemas/UpdateSessionBody"
                         examples:
+                            UpdateAiSessionExamplesRename:
+                                $ref: "#/components/examples/UpdateAiSessionExamplesRename"
                             UpdateAiSessionExamplesContentUpdate:
-                                $ref: "#/components/examples/UpdateAiSessionExamplesContentUpdatePartialRequest"
+                                $ref: "#/components/examples/UpdateAiSessionExamplesContentUpdate"
             parameters:
                 - name: agentSlug
                   in: path
@@ -325322,7 +325702,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: create
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -325391,7 +325771,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: list
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -325469,7 +325849,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: delete
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -325516,7 +325896,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: get
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -325572,12 +325952,12 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: update
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
             summary: Update a Dataset View (Cribl.Cloud only)
-            description: "Update the specified Dataset View (Cribl.Cloud only). Provide a complete representation — omitted fields are removed. The <code>id</code> is immutable and taken from the path.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified Dataset View (Cribl.Cloud only).<br/><br/>The <code>id</code> is immutable and taken from the path.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated Dataset View.
@@ -334536,7 +334916,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/KubeLogsResponse"
+                                $ref: "#/components/schemas/CountedListKubeLogsEvent"
                             examples:
                                 KubeLogsResponseExamplesBrokenEvents:
                                     $ref: "#/components/examples/KubeLogsResponseExamplesBrokenEvents"
@@ -335114,7 +335494,7 @@ paths:
                                 EdgeLogListV2ResponseExamplesAutoDiscovery:
                                     $ref: "#/components/examples/EdgeLogListV2ResponseExamplesAutoDiscovery"
                 "400":
-                    description: Query parameters failed validation.
+                    description: Query parameters failed validation, or <code>path</code> is not a directory that can be searched.
                     content:
                         application/json:
                             schema:
@@ -335136,7 +335516,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to list Edge Log Files.
+                    description: The authenticated caller lacks permission to list Edge Log Files, or the Edge Node is not permitted to read the directory specified by <code>path</code>.
                     content:
                         application/json:
                             schema:
@@ -335144,12 +335524,21 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
-                "500":
-                    description: Unexpected server error.
+                "404":
+                    description: The directory specified by <code>path</code> does not exist on the Edge Node.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeNotFoundResponseExamplesFileNotFound:
+                                    $ref: "#/components/examples/EdgeNotFoundResponseExamplesFileNotFound"
+                "500":
+                    description: An unexpected server fault while discovering Edge Log Files on the Edge Node, such as a failure that is not attributable to the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
             parameters:
                 - name: allow
                   in: query
@@ -335218,7 +335607,7 @@ paths:
                                 EdgeLogStreamResponseExamplesLogFileSnapshot:
                                     $ref: "#/components/examples/EdgeLogStreamResponseExamplesLogFileSnapshot"
                 "400":
-                    description: Query parameters failed validation.
+                    description: Query parameters failed validation, or <code>path</code> is not a directory that can be searched.
                     content:
                         application/json:
                             schema:
@@ -335240,7 +335629,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to list Edge Log Files.
+                    description: The authenticated caller lacks permission to list Edge Log Files, or the Edge Node is not permitted to read the directory specified by <code>path</code>.
                     content:
                         application/json:
                             schema:
@@ -335248,12 +335637,21 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
-                "500":
-                    description: Unexpected server error.
+                "404":
+                    description: The directory specified by <code>path</code> does not exist on the Edge Node.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeNotFoundResponseExamplesFileNotFound:
+                                    $ref: "#/components/examples/EdgeNotFoundResponseExamplesFileNotFound"
+                "500":
+                    description: An unexpected server fault while discovering Edge Log Files on the Edge Node, such as a failure that is not attributable to the request. A fault that occurs after the stream has started ends the response instead, because the status is already sent.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
             parameters:
                 - name: allow
                   in: query
@@ -335652,6 +336050,226 @@ paths:
                       type: limit
                 outputs:
                     results: $.items
+    /a/{appId}/agents/{agentId}/workspaces/{workspaceId}/files:
+        get:
+            operationId: getAgentsWorkspacesFilesByAppIdAndAgentIdAndWorkspaceId
+            tags:
+                - apps
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+                - single
+            summary: List the files in an agent workspace
+            description: "List the files the specified agent workspace holds, each with its path relative to the workspace root and its size in bytes. While an agent session is working in the workspace, these are that session's files as they are right now, including files written since its last checkpoint; otherwise they are the files the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same list, whichever of them created the workspace.<br/><br/>The list covers only the files an agent session saves: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root are all absent.<br/><br/>This operation is not paginated and accepts no <code>limit</code> or <code>offset</code> parameter. One response carries every file the workspace holds, and that set is what bounds the result: it is the agent's own saved set, the same set a checkpoint holds, with the per-file size cap and the workspace's exclude settings already applied."
+            responses:
+                "200":
+                    description: The files the agent workspace holds.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/CountedListAgentWorkspaceFile"
+                            examples:
+                                ListAgentWorkspaceFilesV2ResponseExamplesAgentWorkspaceFiles:
+                                    $ref: "#/components/examples/ListAgentWorkspaceFilesV2ResponseExamplesAgentWorkspaceFiles"
+                                ListAgentWorkspaceFilesV2ResponseExamplesNoFiles:
+                                    $ref: "#/components/examples/ListAgentWorkspaceFilesV2ResponseExamplesNoFiles"
+                    headers:
+                        Cribl-Workspace-Source:
+                            required: true
+                            description: "Where the agent workspace files in this response came from: <code>live</code> for the files of the agent session currently working in the workspace, and <code>checkpoint</code> for the files its latest committed checkpoint holds."
+                            schema:
+                                type: string
+                                enum:
+                                    - live
+                                    - checkpoint
+                                x-speakeasy-unknown-values: allow
+                "400":
+                    description: No App context on the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed. The body is the plain-text string <code>Unauthorized</code>, not a JSON envelope, because the credential is rejected before any handler runs.
+                    content:
+                        text/plain:
+                            schema:
+                                type: string
+                "403":
+                    description: The caller is neither an interactive user session nor the App's own backend, or has no access to the App's agents.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "404":
+                    description: The App is not installed, it declares no such agent, or there is no such workspace of that agent.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "502":
+                    description: The agent session working in the workspace answered with a result this Leader will not pass through.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "503":
+                    description: Agent workspaces are unavailable on this Leader.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: appId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the App that owns the agent.
+                - name: agentId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent the workspace belongs to.
+                - name: workspaceId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent workspace to list the files of.
+                - name: offset
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Pagination offset
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: integer
+                    minimum: 0
+                  description: Maximum number of items to return
+            x-speakeasy-pagination:
+                type: offsetLimit
+                inputs:
+                    - name: offset
+                      in: parameters
+                      type: offset
+                    - name: limit
+                      in: parameters
+                      type: limit
+                outputs:
+                    results: $.items
+    /a/{appId}/agents/{agentId}/workspaces/{workspaceId}/files/{path}:
+        get:
+            operationId: getAgentsWorkspacesFilesByAppIdAndAgentIdAndWorkspaceIdAndPath
+            tags:
+                - apps
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+                - single
+            summary: Read a file in an agent workspace
+            description: "Read the specified file of the specified agent workspace. While an agent session is working in the workspace, the response is that file's bytes on that session's disk right now, including a file written since its last checkpoint; otherwise it is the bytes the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same bytes, whichever of them created the workspace.<br/><br/>The body is returned as opaque bytes whatever the file contains, and the caller decides how to interpret it. Only the files an agent session saves can be read: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root all answer 404, exactly as a file that is not there does."
+            responses:
+                "200":
+                    description: The file's bytes.
+                    content:
+                        application/octet-stream:
+                            schema:
+                                type: string
+                    headers:
+                        Cribl-Workspace-Source:
+                            required: true
+                            description: "Where the agent workspace files in this response came from: <code>live</code> for the files of the agent session currently working in the workspace, and <code>checkpoint</code> for the files its latest committed checkpoint holds."
+                            schema:
+                                type: string
+                                enum:
+                                    - live
+                                    - checkpoint
+                                x-speakeasy-unknown-values: allow
+                "400":
+                    description: No App context on the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed. The body is the plain-text string <code>Unauthorized</code>, not a JSON envelope, because the credential is rejected before any handler runs.
+                    content:
+                        text/plain:
+                            schema:
+                                type: string
+                "403":
+                    description: The caller is neither an interactive user session nor the App's own backend, or has no access to the App's agents.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "404":
+                    description: The App is not installed, it declares no such agent, there is no such workspace of that agent, or the workspace holds no such readable file.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "502":
+                    description: The agent session working in the workspace answered with a result this Leader will not pass through.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "503":
+                    description: Agent workspaces are unavailable on this Leader.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: appId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the App that owns the agent.
+                - name: agentId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent the workspace belongs to.
+                - name: workspaceId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent workspace the file is in.
+                - name: path
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: Path of the file to read, relative to the workspace root, as POSIX segments. Each segment must be percent-encoded individually.
+                  examples:
+                    nestedFile:
+                        summary: A nested file whose name holds a space
+                        value: src/my%20report.py
     /system/ai-gateway/client-keys:
         post:
             operationId: createSystemAiGatewayClientKeys
@@ -340502,8 +341120,8 @@ paths:
                 - leader
                 - node
                 - single
-            summary: Search the CLI
-            description: Get CLUI search results.
+            summary: Search the CLUI
+            description: "Get CLUI search results: links to resources such as Sources, Destinations, Routes, Pipelines, and Packs that match the <code>query</code>."
             responses:
                 "200":
                     description: List of CluiItem objects.
@@ -340515,11 +341133,14 @@ paths:
                                 CluiListResponseExamplesCluiList:
                                     $ref: "#/components/examples/CluiListResponseExamplesCluiList"
                 "400":
-                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    description: Invalid <code>query</code> or <code>groupId</code>, or <code>groupId</code> is missing in a Distributed deployment.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiBadRequestResponseExamplesMissingGroupId:
+                                    $ref: "#/components/examples/CluiBadRequestResponseExamplesMissingGroupId"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -340539,19 +341160,60 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "404":
+                    description: The Worker Group or Edge Fleet specified in <code>groupId</code> does not exist.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiNotFoundResponseExamplesUnknownGroup:
+                                    $ref: "#/components/examples/CluiNotFoundResponseExamplesUnknownGroup"
+                "429":
+                    description: The Leader is too busy to start the Worker Group's configuration service (check Retry-After header).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiTooManyRequestsResponseExamplesConfigHelperBusy:
+                                    $ref: "#/components/examples/CluiTooManyRequestsResponseExamplesConfigHelperBusy"
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
                 "500":
                     description: Unexpected server error.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+                "503":
+                    description: The Worker Group's configuration service is not available yet. Retry later (check Retry-After header, when present).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiServiceUnavailableResponseExamplesConfigHelperStarting:
+                                    $ref: "#/components/examples/CluiServiceUnavailableResponseExamplesConfigHelperStarting"
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
             parameters:
                 - name: query
                   in: query
                   required: true
                   schema:
                     type: string
-                  description: Search query
+                  description: Text to search for. Supports <code>*</code> wildcards.
                 - name: groupId
                   in: query
                   required: false
@@ -348223,6 +348885,77 @@ paths:
                         examples:
                             SecretPromotionExecuteExamplesExecute:
                                 $ref: "#/components/examples/SecretPromotionExecuteExamplesExecute"
+    /system/secret-promotions/rewrite:
+        post:
+            operationId: createSystemSecretPromotionsRewrite
+            tags:
+                - secrets
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - group
+            summary: Rewrite equivalent GSM references in a group
+            description: Repoints active group configuration references from one global secret to an exactly equal global secret. When needed, destination folder sharing is expanded before config saves and is not rolled back if a save fails. Expansion requires effective workspace folder PATCH permission. Results are returned in request order and report confirmed expansions. Identical pairs share the same result without repeating the rewrite. Secret values are never returned.
+            responses:
+                "200":
+                    description: Ordered results containing rewritten sites and failures for each submitted entry, including value mismatches or denied destination-sharing expansion.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RewriteResult"
+                            examples:
+                                SecretPromotionRewriteResponseExamplesRewrite:
+                                    $ref: "#/components/examples/SecretPromotionRewriteResponseExamplesRewrite"
+                "400":
+                    description: The request is invalid, exceeds the rewrite batch limit, rewrites a secret to itself, assigns multiple destinations to one source, or contains rewrite chains/cycles.
+                "401":
+                    description: Authentication failed (missing or invalid credentials or Bearer token).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                            examples:
+                                authenticationFailed:
+                                    summary: Reject a request with invalid credentials
+                                    description: Example response for rejecting an API request with missing or invalid credentials.
+                                    value:
+                                        status: error
+                                        message: Authentication failed (missing or invalid credentials or Bearer token).
+                "403":
+                    description: The caller lacks permission to run secret promotion for this group, or the caller is an App — Apps cannot access global secret management operations whatever their policies grant.
+                "404":
+                    description: Secret promotion is unavailable for this group.
+                "409":
+                    description: A promotion is already running or the group has uncommitted changes.
+                "423":
+                    description: A covered group write is blocked while the promotion lease is held.
+                "429":
+                    description: ConfigHelper startup is temporarily throttled; retry after the <code>Retry-After</code> interval.
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "503":
+                    description: The ConfigHelper or promotion dependencies are unavailable.
+            requestBody:
+                description: SecretPromotionRewriteBody object.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/SecretPromotionRewriteBody"
+                        examples:
+                            SecretPromotionRewriteExamplesRewrite:
+                                $ref: "#/components/examples/SecretPromotionRewriteExamplesRewrite"
     /system/secret-promotions/scan:
         post:
             operationId: createSystemSecretPromotionsScan
@@ -349383,7 +350116,7 @@ paths:
                 - leader
                 - node
                 - single
-            summary: Get git settings
+            summary: Get Git settings
             description: Get the current Git integration settings for the Cribl deployment.
             responses:
                 "200":
@@ -349432,7 +350165,7 @@ paths:
                 - leader
                 - node
                 - single
-            summary: Update git settings
+            summary: Update Git settings
             description: "Update the Git integration settings for the Cribl deployment.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
@@ -349447,7 +350180,14 @@ paths:
                                 UpdateGitSettingsResponseExamplesHttpsRemote:
                                     $ref: "#/components/examples/UpdateGitSettingsResponseExamplesHttpsRemote"
                 "400":
-                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    description: Failed validation or malformed input, such as missing or invalid parameters, or the license does not allow remote Git operations.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                UpdateGitSettingsBadRequestResponseExamplesManagedByEnvironment:
+                                    $ref: "#/components/examples/UpdateGitSettingsBadRequestResponseExamplesManagedByEnvironment"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349467,6 +350207,15 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "409":
+                    description: Request conflicts with current resource state — Global Secret folders exist and must be removed before GitOps can be enabled.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders:
+                                    $ref: "#/components/examples/GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -349915,7 +350664,16 @@ paths:
                                 UpdateGitOpsResponseExamplesNoChange:
                                     $ref: "#/components/examples/UpdateGitOpsResponseExamplesNoChange"
                 "400":
-                    description: Failed validation or malformed input, such as a missing or invalid <code>gitOps</code> value.
+                    description: Failed validation or malformed input, such as a missing or invalid <code>gitOps</code> value, or the license does not allow remote Git operations.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                UpdateGitOpsBadRequestResponseExamplesV2MissingGitOps:
+                                    $ref: "#/components/examples/UpdateGitOpsBadRequestResponseExamplesV2MissingGitOps"
+                                UpdateGitOpsBadRequestResponseExamplesV2UnsupportedGitOps:
+                                    $ref: "#/components/examples/UpdateGitOpsBadRequestResponseExamplesV2UnsupportedGitOps"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -349937,12 +350695,28 @@ paths:
                                 type: string
                 "409":
                     description: Request conflicts with current resource state — Global Secret folders exist and must be removed before GitOps can be enabled.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders:
+                                    $ref: "#/components/examples/GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders"
                 "500":
-                    description: Unexpected server error — Git versioning is not available for this deployment.
+                    description: Unexpected server error.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+                "503":
+                    description: Git versioning is not available for this deployment.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                UpdateGitOpsUnavailableResponseExamplesGitUnavailable:
+                                    $ref: "#/components/examples/UpdateGitOpsUnavailableResponseExamplesGitUnavailable"
             requestBody:
                 description: GitOpsUpdateRequest object.
                 required: true
@@ -351110,7 +351884,7 @@ paths:
                 - leader
                 - single
             summary: Look up Cribl REST API operations
-            description: "Returns the Cribl REST API as this Leader answers it, read from the OpenAPI document the Leader ships. Every path comes back callable: below <code>/api/v1</code>, with its mount applied, so a Search operation reads <code>/m/default_search/search/jobs</code> rather than <code>/search/jobs</code>. One lookup per call: with no parameter, the tags and how many operations each holds; with <code>query</code>, the operations matching it; with <code>path</code>, one operation and everything it takes."
+            description: "Returns the Cribl REST API as this Leader answers it, read from the OpenAPI document the Leader ships. Every path comes back callable: below <code>/api/v1</code>, with its mount applied, so a Search operation reads <code>/m/default_search/search/jobs</code> rather than <code>/search/jobs</code>. One lookup per call: with no parameter, the tags and how many operations each holds; with <code>query</code>, the operations matching it; with <code>path</code>, one operation, everything it takes and the schema of what it answers."
             responses:
                 "200":
                     description: The requested RestLookupResponse object.
@@ -367692,11 +368466,11 @@ paths:
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
-            summary: List metrics for all search jobs (Cribl.Cloud only)
-            description: Get a list of performance and execution metrics for all search jobs (Cribl.Cloud only).
+            summary: List metrics for search jobs (Cribl.Cloud only)
+            description: Get a list of performance and execution metrics for the search jobs the caller can read (Cribl.Cloud only).
             responses:
                 "200":
-                    description: Metrics objects returned in a paginated response envelope with <code>items</code>, <code>count</code> (the total number of metrics objects across all pages), <code>offset</code>, and <code>limit</code>.
+                    description: Metrics objects returned in a paginated response envelope with <code>items</code>, <code>count</code> (the total number of readable search jobs across all pages, including jobs that have no metrics file yet, which are omitted from <code>items</code>), <code>offset</code>, and <code>limit</code>.
                     content:
                         application/json:
                             schema:
