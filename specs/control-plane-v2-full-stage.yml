@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.21.1-alpha.1796685190560-84494cce
+    version: 4.21.2-alpha.1796771647137-4e54dab9
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -81423,7 +81423,7 @@ components:
                     description: Keeps Collector jobs running if the Leader Node fails. Applies only to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups. to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups.
                 configVersion:
                     type: string
-                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
                 deployingWorkerCount:
                     type: integer
                     description: "Number of Workers or Nodes that are currently deploying the latest configuration version.<br/><br/> **Warning**: Do not change the value of <code>deployingWorkerCount</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
@@ -83350,7 +83350,7 @@ components:
                     description: "Application ID registered in CyberArk. Treated as a credential: stored encrypted and returned masked as an empty string."
                 folder:
                     type: string
-                    description: Folder inside the Safe. Omit to use CyberArk's default Folder. On PAM Self-Hosted, enter the full path from Root for nested Folders, using backslashes (<code>\</code>), for example <code>Root\Finance\APIs</code>. Forward slashes (<code>/</code>) are not separators. Privilege Cloud uses Root. Cribl sends the path exactly as supplied.
+                    description: Folder inside the Safe. Omit to use CyberArk's default Folder. On PAM Self-Hosted, enter the full path from Root for nested Folders, using backslashes (<code>&#92;</code>), for example <code>Root&#92;Finance&#92;APIs</code>. Forward slashes (<code>/</code>) are not separators. Privilege Cloud uses Root. Cribl sends the path exactly as supplied.
                 healthCheckSecretId:
                     type: string
                     description: Object name of an existing secret in the configured Safe and Folder. Enter the name exactly as stored in CyberArk; Cribl URL-encodes it when sending the CCP request. When set, saving the store and periodic health checks must successfully retrieve this secret. Both the application user and Credential Provider user need retrieval permission. Keep the secret available for ongoing checks. Success verifies retrieval of this secret through CCP only; CCP can use cached authorization information. Omit for a connectivity check that does not verify the Safe, Folder, or secret retrieval permissions.
@@ -83756,7 +83756,7 @@ components:
                     type:
                         - "null"
                         - string
-                    description: Omit to keep the current Folder; send an empty string or null to reset the Folder to Root (stored and sent as <code>Folder=Root</code>). On PAM Self-Hosted, nested Folders use the full path from Root with backslashes (<code>\</code>), not forward slashes (<code>/</code>); Privilege Cloud uses Root. Nonempty paths are sent as supplied. Before saving, Cribl reads existing references from the proposed Folder; a failed validation keeps the previous configuration.
+                    description: Omit to keep the current CyberArk folder. Send an empty string or <code>null</code> to reset the folder to Root. Cribl stores the value as <code>Root</code> and sends <code>Folder=Root</code> in requests to CyberArk CCP. For PAM Self-Hosted deployments, use the full path from Root with backslashes (<code>&#92;</code>) for nested folders. Do not use forward slashes (<code>/</code>). Privilege Cloud uses Root. Cribl sends nonempty paths as supplied. Before saving, Cribl reads existing references from the proposed CyberArk folder. If validation fails, Cribl keeps the previous configuration.
                 healthCheckSecretId:
                     type: string
                     description: Object name of an existing secret to retrieve from the configured Safe and Folder on save and during periodic health checks. Omit to preserve the current setting. Send an empty string to clear it and return to a connectivity check that does not verify Safe or Folder access.
@@ -94429,6 +94429,39 @@ components:
             items:
                 $ref: "#/components/schemas/EdgeHostProcessResponse"
             title: EdgeHostProcessSnapshot
+        CountedListAgentWorkspaceFile:
+            type: object
+            required:
+                - items
+                - count
+            properties:
+                count:
+                    type: integer
+                    description: Total number of items available
+                items:
+                    type: array
+                    description: The list of items returned in this response.
+                    items:
+                        $ref: "#/components/schemas/AgentWorkspaceFile"
+                offset:
+                    type: integer
+                    description: Zero-based index of the first returned item within the full result set. Always present; defaults to 0.
+                limit:
+                    type: integer
+                    description: Maximum number of items included in this response. Always present; defaults to the number of items returned.
+        AgentWorkspaceFile:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: Path of the file relative to the workspace root, as POSIX segments.
+                size:
+                    type: number
+                    description: Size of the file in bytes.
+            required:
+                - path
+                - size
+            title: AgentWorkspaceFile
         GatewayClientKeyCreation:
             type: object
             properties:
@@ -96887,6 +96920,8 @@ components:
                 type:
                     $ref: "#/components/schemas/CluiType"
                     description: Type of resource that the search result represents.
+                    examples:
+                        - pipeline
             required:
                 - category
                 - type
@@ -102039,7 +102074,7 @@ components:
                     description: Keeps Collector jobs running if the Leader Node fails. Applies only to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups. to Stream Worker Groups. Always <code>true</code> for Cribl.Cloud groups; defaults to <code>false</code> for on-prem groups.
                 configVersion:
                     type: string
-                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
                 deployingWorkerCount:
                     type: integer
                     description: "Number of Workers or Nodes that are currently deploying the latest configuration version.<br/><br/> **Warning**: Do not change the value of <code>deployingWorkerCount</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
@@ -103261,6 +103296,8 @@ components:
                         - none
                         - push
                     description: "Automatic action to perform as defined for <code>autoActionSchedule</code>.<br/><br/> <code>none</code>: No scheduled Git actions<br/> <code>commit</code>: Scheduled commit only.<br/> <code>push</code>: Scheduled push only.<br/> <code>commitPush</code>: Scheduled commit followed by push."
+                    examples:
+                        - commitPush
                     x-speakeasy-unknown-values: allow
                 autoActionMessage:
                     type: string
@@ -103268,6 +103305,8 @@ components:
                 autoActionSchedule:
                     type: string
                     description: "Cron expression that specifies when to execute the specified <code>autoAction</code>. Use unless <code>autoAction: none</code>."
+                    examples:
+                        - 0 2 * * *
                 branch:
                     type: string
                     description: The Git branch to use.
@@ -103283,24 +103322,26 @@ components:
                 gitOps:
                     $ref: "#/components/schemas/GitOpsType"
                     description: "Git operations mode.<br/><br/> <code>none</code>: Disable GitOps automation<br/> <code>push</code>: Push changes to the remote repository<br/> <code>pull</code>: Periodically pull changes from the remote repository."
+                    examples:
+                        - push
                 password:
                     type: string
-                    description: "Password for Git remote authentication. Use with <code>authType: ssh</code."
+                    description: "Password for Git remote authentication. Use with <code>authType: basic</code>."
                 remote:
                     type: string
                     description: URL of the remote Git repository.
                 sshKey:
                     type: string
-                    description: "SSH private key for Git authentication. Use with <code>authType: ssh</code."
+                    description: "SSH private key for Git authentication. Use with <code>authType: ssh</code>."
                 strictHostKeyChecking:
                     type: boolean
-                    description: "If <code>true</code>, strict host key checking is enabled for SSH connections. Use with <code>authType: ssh</code."
+                    description: "If <code>true</code>, strict host key checking is enabled for SSH connections. Use with <code>authType: ssh</code>."
                 timeout:
                     type: integer
                     description: Timeout for Git operations, in seconds.
                 user:
                     type: string
-                    description: "Username for Git remote authentication. Use with <code>authType: basic</code."
+                    description: "Username for Git remote authentication. Use with <code>authType: basic</code>."
             title: GitSettings
         SourceFilterConfig:
             type: object
@@ -103814,6 +103855,8 @@ components:
                 gitOps:
                     $ref: "#/components/schemas/GitOpsType"
                     description: "Git operations mode.<br/><br/> <code>none</code>: Disable GitOps automation<br/> <code>push</code>: Push changes to the remote repository<br/> <code>pull</code>: Periodically pull changes from the remote repository."
+                    examples:
+                        - push
             required:
                 - gitOps
             title: GitOpsUpdateRequest
@@ -104495,6 +104538,11 @@ components:
         RestTagCount:
             type: object
             properties:
+                examples:
+                    type: array
+                    items:
+                        type: string
+                    description: "Up to three of the tag's paths, the plainest first, as the OpenAPI document spells them: where its routes live."
                 operations:
                     type: number
                     description: How many operations carry the tag.
@@ -104502,6 +104550,7 @@ components:
                     type: string
                     description: Tag name.
             required:
+                - examples
                 - operations
                 - tag
             title: RestTagCount
@@ -104557,6 +104606,14 @@ components:
                     items:
                         $ref: "#/components/schemas/RestOperation"
                     description: The matching operations, without their parameters.
+                ignored:
+                    type: array
+                    items:
+                        type: string
+                    description: Words of the <code>query</code> no operation holds, within <code>method</code> when given. Present only when no operation holds every word.
+                note:
+                    type: string
+                    description: What to try next, when no operation matched as asked.
                 total:
                     type: number
                     description: How many operations matched, of which <code>entries</code> holds the first page.
@@ -104616,6 +104673,10 @@ components:
                     type: object
                     additionalProperties: true
                     description: JSON request body schema, with references resolved a few levels deep and prose shortened.
+                responseBody:
+                    type: object
+                    additionalProperties: true
+                    description: JSON schema of the operation's successful response, compacted as <code>requestBody</code> is. Absent when the operation declares no JSON response. Either schema carries a <code>$comment</code> when it leaves fields out.
                 specPath:
                     type: string
                     description: Path as the OpenAPI document spells it, without its mount.
@@ -233250,7 +233311,7 @@ components:
                         - type: boolean
                         - type: "null"
                 configVersion:
-                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+                    description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
                     anyOf:
                         - type: string
                         - type: "null"
@@ -239574,6 +239635,8 @@ components:
                         - type: "null"
                 autoAction:
                     description: "Automatic action to perform as defined for <code>autoActionSchedule</code>.<br/><br/> <code>none</code>: No scheduled Git actions<br/> <code>commit</code>: Scheduled commit only.<br/> <code>push</code>: Scheduled push only.<br/> <code>commitPush</code>: Scheduled commit followed by push."
+                    examples:
+                        - commitPush
                     anyOf:
                         - type: string
                           enum:
@@ -239590,6 +239653,8 @@ components:
                         - type: "null"
                 autoActionSchedule:
                     description: "Cron expression that specifies when to execute the specified <code>autoAction</code>. Use unless <code>autoAction: none</code>."
+                    examples:
+                        - 0 2 * * *
                     anyOf:
                         - type: string
                         - type: "null"
@@ -239615,11 +239680,13 @@ components:
                         - type: "null"
                 gitOps:
                     description: "Git operations mode.<br/><br/> <code>none</code>: Disable GitOps automation<br/> <code>push</code>: Push changes to the remote repository<br/> <code>pull</code>: Periodically pull changes from the remote repository."
+                    examples:
+                        - push
                     anyOf:
                         - $ref: "#/components/schemas/GitOpsType"
                         - type: "null"
                 password:
-                    description: "Password for Git remote authentication. Use with <code>authType: ssh</code."
+                    description: "Password for Git remote authentication. Use with <code>authType: basic</code>."
                     anyOf:
                         - type: string
                         - type: "null"
@@ -239629,12 +239696,12 @@ components:
                         - type: string
                         - type: "null"
                 sshKey:
-                    description: "SSH private key for Git authentication. Use with <code>authType: ssh</code."
+                    description: "SSH private key for Git authentication. Use with <code>authType: ssh</code>."
                     anyOf:
                         - type: string
                         - type: "null"
                 strictHostKeyChecking:
-                    description: "If <code>true</code>, strict host key checking is enabled for SSH connections. Use with <code>authType: ssh</code."
+                    description: "If <code>true</code>, strict host key checking is enabled for SSH connections. Use with <code>authType: ssh</code>."
                     anyOf:
                         - type: boolean
                         - type: "null"
@@ -239644,7 +239711,7 @@ components:
                         - type: integer
                         - type: "null"
                 user:
-                    description: "Username for Git remote authentication. Use with <code>authType: basic</code."
+                    description: "Username for Git remote authentication. Use with <code>authType: basic</code>."
                     anyOf:
                         - type: string
                         - type: "null"
@@ -255534,6 +255601,18 @@ components:
                 incompatibleWorkerCount: 0
                 deployingWorkerCount: 0
                 lookupDeployments: []
+        UpdateGroupPartialExamplesScaleCloudWorkerGroup:
+            summary: Scale a Cribl.Cloud Worker Group by updating estimated ingest rate
+            description: Example request body for scaling a Cribl.Cloud Worker Group to handle higher throughput.
+            value:
+                description: Scaled Worker Group with estimated ingest rate of 4096 (48 MB/s, 21 Worker Processes) for increased capacity
+                estimatedIngestRate: 4096
+        UpdateGroupPartialExamplesUpdateOnPremWorkerGroup:
+            summary: Update a customer-managed Worker Group
+            description: Example request body for enabling remote access on a customer-managed Worker Group.
+            value:
+                description: Updated customer-managed Worker Group with remote access enabled
+                workerRemoteAccess: true
         AclGetTeamsResponseExamplesSuccess:
             summary: List Team ACL for a Group
             description: Example response for listing the Team access control list (ACL) for a Group.<br/><br/>The response includes only Teams with explicit access assignments on the Group, not access granted individually to Team Members or through inheritance.
@@ -259377,12 +259456,24 @@ components:
                         events: 120
                         bytes: 4096
                         last: 1710000001
-        FileIngestBadRequestResponseExamplesInvalidBody:
+        FileIngestV2BadRequestResponseExamplesInvalidBody:
             summary: Return a bad request for file ingest
             description: Example response for returning a validation error when the request body is invalid.
             value:
                 status: error
                 message: should have required property 'filePath'
+        FileIngestV2BadRequestResponseExamplesEmptyFile:
+            summary: Return a bad request for an empty file
+            description: Example response for returning a validation error when the file to ingest contains no data.
+            value:
+                status: error
+                message: Cannot ingest an empty file.
+        FileIngestV2BadRequestResponseExamplesNotRegularFile:
+            summary: Return a bad request for a target that is not a regular file
+            description: Example response for returning a validation error when the requested path is a directory or another target that is not a regular file.
+            value:
+                status: error
+                message: /var/log is not a regular file
         FileIngestRequestExamplesSendToRoutes:
             summary: Ingest a file through Routes
             description: Example request body for ingesting a file on the Edge Node and sending events to Routes.
@@ -259570,6 +259661,12 @@ components:
                 count: 1
                 offset: 0
                 limit: 100
+        EdgeLogsNotFoundResponseExamplesSearchPathNotFound:
+            summary: Return a not found error for a missing search path
+            description: Example response for returning a not found error when the directory to search does not exist on the Edge host.
+            value:
+                status: error
+                message: /var/log/nosuchdir does not exist
         EdgeLogStreamResponseExamplesLogFileSnapshot:
             summary: Stream one snapshot of the discovered Edge Log Files
             description: "Example of a single NDJSON line: one complete array snapshot of discovered Edge Log Files."
@@ -259724,6 +259821,26 @@ components:
                     - edge
                   container: docker-abc123
                   container_name: edge-collector
+        ListAgentWorkspaceFilesV2ResponseExamplesAgentWorkspaceFiles:
+            summary: List the files in an agent workspace
+            description: A workspace a session saved a note and a Python source file to.
+            value:
+                items:
+                    - path: notes.md
+                      size: 1024
+                    - path: src/report.py
+                      size: 8192
+                count: 2
+                offset: 0
+                limit: 2
+        ListAgentWorkspaceFilesV2ResponseExamplesNoFiles:
+            summary: List the files in an agent workspace that holds none
+            description: An empty result, which is what a workspace no session has saved anything to reads.
+            value:
+                items: []
+                count: 0
+                offset: 0
+                limit: 0
         CreateGatewayClientResponseExamplesCreated:
             summary: Create a client key and receive its plaintext once
             description: The plaintext key appears only in this response; later reads return its prefix.
@@ -261100,8 +261217,8 @@ components:
                 database: default
                 tableName: events
         CluiListResponseExamplesCluiList:
-            summary: Search the CLI for pipelines and Sources
-            description: Example response for searching the CLI, returning matching Pipelines and Sources.
+            summary: Search the CLUI for Pipelines and Sources
+            description: Example response for searching the CLUI, returning matching Pipelines and Sources.
             value:
                 count: 2
                 items:
@@ -261114,6 +261231,30 @@ components:
                       id: splunk_hec_in
                 offset: 0
                 limit: 20
+        CluiBadRequestResponseExamplesMissingGroupId:
+            summary: Reject a search without a Worker Group
+            description: Example response for rejecting a search in a Distributed deployment that does not specify a Worker Group or Edge Fleet.
+            value:
+                status: error
+                message: Missing required query arg "groupId"
+        CluiNotFoundResponseExamplesUnknownGroup:
+            summary: Reject a search in an unknown Worker Group
+            description: Example response for rejecting a search whose Worker Group or Edge Fleet does not exist.
+            value:
+                status: error
+                message: Group my-group not found
+        CluiTooManyRequestsResponseExamplesConfigHelperBusy:
+            summary: Defer a search while the Leader is busy
+            description: Example response for deferring a search because the Leader cannot start the Worker Group's configuration service yet.
+            value:
+                status: error
+                message: Config helper cannot be booted because too many boots are already in flight (4 in flight, max 4)
+        CluiServiceUnavailableResponseExamplesConfigHelperStarting:
+            summary: Defer a search while configuration services start
+            description: Example response for deferring a search because the Worker Group's configuration service is not available yet.
+            value:
+                status: error
+                message: Config helper pool not initalized yet. Please retry in a minute.
         RotateTokenBatchResponseExamplesRotatedMultipleNodes:
             summary: Rotate the provisioning token on multiple nodes
             description: Example response for rotating the provisioning token on multiple Worker, Edge, or Outpost Nodes by ID.
@@ -263057,7 +263198,7 @@ components:
             summary: Get Git settings with HTTPS remote
             description: Example response for getting Git integration settings configured with an HTTPS remote.
             value:
-                authType: https
+                authType: basic
                 remote: https://github.com/example/config-repo.git
                 user: git-user
                 gitOps: push
@@ -263207,11 +263348,23 @@ components:
             summary: Update Git settings with HTTPS remote
             description: Example response for updating Git integration settings to use an HTTPS remote.
             value:
-                authType: https
+                authType: basic
                 remote: https://github.com/example/config-repo.git
                 user: git-user
                 gitOps: push
                 defaultCommitMessage: Cribl config update
+        UpdateGitSettingsBadRequestResponseExamplesManagedByEnvironment:
+            summary: Reject a Git settings change managed by environment variables
+            description: Example response for rejecting a Git settings change while environment variables control the Git configuration.
+            value:
+                status: error
+                message: Changing git settings is disabled while vars=[CRIBL_GIT_REMOTE] are defined
+        GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders:
+            summary: Reject enabling GitOps while Global Secret folders exist
+            description: Example response for rejecting a request to enable GitOps while Global Secret folders exist.
+            value:
+                status: error
+                message: "Cannot enable GitOps while Global Secret folders exist or the built-in cribl-apps folder holds secrets: native secret values are stored outside Git and cannot be promoted across environments. Remove all Global Secret folders and delete the secrets in the cribl-apps folder (or migrate those credentials) before enabling GitOps."
         UpdateInsightsSettingsResponseExamplesEnableCollection:
             summary: Update Cribl Insights settings
             description: Example response for updating Cribl Insights data collection settings.
@@ -263267,6 +263420,24 @@ components:
             description: Example response for submitting a GitOps mode that is already in effect, which leaves the deployment unchanged.
             value:
                 message: no update required
+        UpdateGitOpsBadRequestResponseExamplesV2MissingGitOps:
+            summary: Reject a GitOps change without a mode
+            description: Example response for rejecting a GitOps mode change whose request body does not specify <code>gitOps</code>.
+            value:
+                status: error
+                message: gitOps required
+        UpdateGitOpsBadRequestResponseExamplesV2UnsupportedGitOps:
+            summary: Reject an unsupported GitOps mode
+            description: Example response for rejecting a GitOps mode change whose <code>gitOps</code> value is not supported.
+            value:
+                status: error
+                message: "gitOps must be one of: none, push"
+        UpdateGitOpsUnavailableResponseExamplesGitUnavailable:
+            summary: Reject a GitOps change when Git is unavailable
+            description: Example response for rejecting a GitOps mode change on a deployment where Git versioning is not available.
+            value:
+                status: error
+                message: git is not available
         UpdateGitOpsExamplesEnablePush:
             summary: Enable GitOps push mode
             description: Example request body for enabling GitOps push mode so that configuration commits are pushed to the remote repository.
@@ -263536,18 +263707,44 @@ components:
                           readOnly: false
         RestApiLookupResponseExamplesTags:
             summary: List the tags of the API
-            description: "Answer when no query parameter is set: every tag of the Cribl REST API with how many operations it holds, the largest first. Use a tag name as a search word."
+            description: "Answer when no query parameter is set: every tag of the Cribl REST API with how many operations it holds and a few of its paths, the largest first. Read one tag with tag=<tag>."
             value:
                 tags:
-                    - tag: Search
-                      operations: 96
-                    - tag: Sources
-                      operations: 41
-                    - tag: Destinations
-                      operations: 38
+                    - tag: search
+                      operations: 57
+                      examples:
+                        - /search/local_search
+                        - /search/jobs
+                        - /search/federated_search/engines
+                    - tag: insights
+                      operations: 20
+                      examples:
+                        - /alert/history
+                        - /alert/monitors
+                        - /alert/silences
+                    - tag: sources
+                      operations: 11
+                      examples:
+                        - /system/inputs
+                        - /system/status/inputs
+        RestApiLookupResponseExamplesTag:
+            summary: Read one tag
+            description: "Answer for tag=sources: every operation of the tag, the plainest route first, without their parameters."
+            value:
+                total: 11
+                entries:
+                    - method: GET
+                      paths:
+                        - /m/{groupId}/system/inputs
+                        - /w/{nodeId}/system/inputs
+                      specPath: /system/inputs
+                      summary: List Sources
+                      tags:
+                        - Sources
+                      readOnly: true
         RestApiLookupResponseExamplesMatches:
             summary: Search for operations
-            description: "Answer for query=search jobs: the operations whose path, summary or tags hold every word. Operations come back without their parameters; look one up by path for those."
+            description: "Answer for query=search jobs: the operations whose path, summary or tags hold every word, best first. Operations come back without their parameters; look one up by path for those."
             value:
                 total: 11
                 entries:
@@ -263569,7 +263766,7 @@ components:
                       readOnly: false
         RestApiLookupResponseExamplesOperation:
             summary: Describe one operation
-            description: "Answer for path=/system/inputs&method=GET: one operation with the parameters it takes, and the request body schema when it takes one."
+            description: "Answer for path=/system/inputs&method=GET: one operation with the parameters it takes, the request body schema when it takes one, and the schema of its successful response."
             value:
                 method: GET
                 paths:
@@ -263586,6 +263783,21 @@ components:
                       in: query
                       type: string
                       description: Restricts the response to one Source type.
+                responseBody:
+                    $comment: Fields under a $ref, and properties listed by name only, are too deep to show here.
+                    type: object
+                    properties:
+                        count:
+                            type: number
+                            description: Number of Sources in items.
+                        items:
+                            type: array
+                            items:
+                                type: object
+                                properties:
+                                    - id
+                                    - type
+                                    - disabled
         WebSearchResponseExamplesResults:
             summary: Search the web
             description: "Answer for query=okta system log api&numResults=1: pages from any site."
@@ -271070,41 +271282,6 @@ components:
                 format: pkcs12
                 pfx: <base64-encoded .pfx/.p12 file contents>
                 passphrase: example-passphrase
-        UpdateGroupExamplesScaleCloudWorkerGroupPartialRequest:
-            summary: Scale a Cribl.Cloud Worker Group by updating estimated ingest rate
-            description: "Example request body for scaling a Cribl.Cloud Worker Group to handle higher throughput.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: goatCloudIanWg
-                name: goatcloudianwg
-                description: Scaled Worker Group with estimated ingest rate of 4096 (48 MB/s, 21 Worker Processes) for increased capacity
-                cloud:
-                    provider: aws
-                    region: us-west-2
-                workerRemoteAccess: true
-                type: stream
-                onPrem: false
-                estimatedIngestRate: 4096
-                provisioned: true
-                configVersion: abc1234
-                workerCount: 3
-                incompatibleWorkerCount: 0
-                deployingWorkerCount: 0
-                lookupDeployments: []
-        UpdateGroupExamplesUpdateOnPremWorkerGroupPartialRequest:
-            summary: Update a customer-managed Worker Group
-            description: "Example request body for updating a customer-managed Worker Group.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
-            value:
-                id: goatOnPremIanWg
-                name: goatonpremianwg
-                description: Updated customer-managed Worker Group with remote access enabled
-                workerRemoteAccess: true
-                type: stream
-                onPrem: true
-                configVersion: abc1234
-                workerCount: 5
-                incompatibleWorkerCount: 0
-                deployingWorkerCount: 0
-                lookupDeployments: []
         UpdateKeyExamplesUpdateKeyPartialRequest:
             summary: Update an encryption key
             description: "Example request body for updating an existing encryption key to extend its expiration.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
@@ -271698,9 +271875,9 @@ components:
                 searchBase: ou=users,dc=example,dc=com
         UpdateGitSettingsExamplesHttpsRemotePartialRequest:
             summary: Configure a remote Git repository over HTTPS
-            description: "Example request body for configuring a remote Git repository using HTTPS authentication.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Example request body for configuring a remote Git repository over HTTPS with basic authentication.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             value:
-                authType: https
+                authType: basic
                 remote: https://github.com/example/config-repo.git
                 user: git-user
                 password: ghp_exampletoken
@@ -271957,7 +272134,6 @@ tags:
         - searchGroup
     - name: datasetViews
       description: Actions related to Dataset Views
-      x-cribl-internal: true
       x-cribl-availability: cloud
       x-cribl-api-context:
         - searchGroup
@@ -307221,7 +307397,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Update a Worker Group, Outpost Group, or Edge Fleet
-            description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>Cribl sets <code>configVersion</code> only when you deploy a commit with <code>POST /products/{product}/groups/{id}/deploy</code>, and keeps the deployed value when a request body leaves <code>configVersion</code> out.<br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated ConfigGroup object.
@@ -307233,7 +307409,7 @@ paths:
                                 GroupUpdateResponseExamplesWorkerGroup:
                                     $ref: "#/components/examples/GroupUpdateResponseExamplesWorkerGroup"
                 "400":
-                    description: Failed validation or malformed input — Invalid update payload, including read-only field mutations or invalid cloud/on-prem configuration.
+                    description: Failed validation or malformed input — Invalid update payload, including a <code>configVersion</code> that does not identify the deployed configuration version, other read-only field mutations, or invalid cloud/on-prem configuration. Leave <code>configVersion</code> out of the request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl also accepts a leading portion of that value when the deployed version is a single commit hash. To change the deployed version, use <code>POST /products/{product}/groups/{id}/deploy</code>.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -307249,6 +307425,8 @@ paths:
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
                     description: Operation forbidden — This Worker Group size is not available for the organization.
+                "404":
+                    description: Worker Group, Outpost Group, or Edge Fleet not found.
                 "409":
                     description: "Request conflicts with current resource state — Cribl.Cloud cannot change the Worker Group size yet: another infrastructure change for it is in progress, it is not yet known to Cribl.Cloud, or infrastructure updates are blocked for the organization."
                 "500":
@@ -307267,10 +307445,10 @@ paths:
                         schema:
                             $ref: "#/components/schemas/ConfigGroupPartialRequest"
                         examples:
-                            UpdateGroupExamplesScaleCloudWorkerGroup:
-                                $ref: "#/components/examples/UpdateGroupExamplesScaleCloudWorkerGroupPartialRequest"
-                            UpdateGroupExamplesUpdateOnPremWorkerGroup:
-                                $ref: "#/components/examples/UpdateGroupExamplesUpdateOnPremWorkerGroupPartialRequest"
+                            UpdateGroupPartialExamplesScaleCloudWorkerGroup:
+                                $ref: "#/components/examples/UpdateGroupPartialExamplesScaleCloudWorkerGroup"
+                            UpdateGroupPartialExamplesUpdateOnPremWorkerGroup:
+                                $ref: "#/components/examples/UpdateGroupPartialExamplesUpdateOnPremWorkerGroup"
             parameters:
                 - name: product
                   in: path
@@ -316063,7 +316241,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: create
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -316132,7 +316310,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: list
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -316210,7 +316388,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: delete
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -316257,7 +316435,7 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: get
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
@@ -316313,12 +316491,12 @@ paths:
                 - datasetViews
             x-speakeasy-group: search.datasetViews
             x-speakeasy-name-override: update
-            x-cribl-internal: true
+            x-cribl-internal: false
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
             summary: Update a Dataset View (Cribl.Cloud only)
-            description: "Update the specified Dataset View (Cribl.Cloud only). Provide a complete representation — omitted fields are removed. The <code>id</code> is immutable and taken from the path.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
+            description: "Update the specified Dataset View (Cribl.Cloud only).<br/><br/>The <code>id</code> is immutable and taken from the path.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
                     description: The updated Dataset View.
@@ -324483,7 +324661,7 @@ paths:
                                 EdgeEventsQueryResponseExamplesHostsfileEvents:
                                     $ref: "#/components/examples/EdgeEventsQueryResponseExamplesHostsfileEvents"
                 "400":
-                    description: Query parameters failed validation or required parameters are missing.
+                    description: Query parameters failed validation, required parameters are missing, or the <code>filter</code> expression is not a valid JavaScript expression.
                     content:
                         application/json:
                             schema:
@@ -324889,14 +325067,18 @@ paths:
                                 FileIngestResponseExamplesIngestedFile:
                                     $ref: "#/components/examples/FileIngestResponseExamplesIngestedFile"
                 "400":
-                    description: The request body failed validation.
+                    description: The request body failed validation, or <code>filePath</code> is empty or is not a regular file.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/RestApiJsonError"
                             examples:
-                                FileIngestBadRequestResponseExamplesInvalidBody:
-                                    $ref: "#/components/examples/FileIngestBadRequestResponseExamplesInvalidBody"
+                                FileIngestV2BadRequestResponseExamplesInvalidBody:
+                                    $ref: "#/components/examples/FileIngestV2BadRequestResponseExamplesInvalidBody"
+                                FileIngestV2BadRequestResponseExamplesEmptyFile:
+                                    $ref: "#/components/examples/FileIngestV2BadRequestResponseExamplesEmptyFile"
+                                FileIngestV2BadRequestResponseExamplesNotRegularFile:
+                                    $ref: "#/components/examples/FileIngestV2BadRequestResponseExamplesNotRegularFile"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -324911,7 +325093,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to ingest files on the Edge Node.
+                    description: The authenticated caller lacks permission to ingest files on the Edge Node, or the Edge Node is not permitted to read <code>filePath</code>.
                     content:
                         application/json:
                             schema:
@@ -324919,6 +325101,15 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
+                "404":
+                    description: <code>filePath</code> does not exist on the Edge Node.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeNotFoundResponseExamplesFileNotFound:
+                                    $ref: "#/components/examples/EdgeNotFoundResponseExamplesFileNotFound"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -325182,7 +325373,7 @@ paths:
                                 EdgeSearchFileResponseExamplessearchFile:
                                     $ref: "#/components/examples/EdgeSearchFileResponseExamplessearchFile"
                 "400":
-                    description: The request body failed validation or Event Breaker rulesets could not be parsed.
+                    description: The request body failed validation, Event Breaker rulesets could not be parsed, the search query could not be compiled, or the specified path is a directory or another target that cannot be read.
                     content:
                         application/json:
                             schema:
@@ -325204,7 +325395,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to search files on the Edge host.
+                    description: The authenticated caller lacks permission to search files on the Edge host, or the Edge Node is not permitted to read the specified file.
                     content:
                         application/json:
                             schema:
@@ -325212,6 +325403,15 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
+                "404":
+                    description: The specified file does not exist on the Edge host.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeNotFoundResponseExamplesFileNotFound:
+                                    $ref: "#/components/examples/EdgeNotFoundResponseExamplesFileNotFound"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -325603,7 +325803,7 @@ paths:
             description: Get a list of all Edge Log Files.<br/><br/>In <code>auto</code> mode, Cribl discovers open log files from running processes and aggregates entries that share the same path.<br/><br/>In <code>manual</code> mode, set <code>path</code> to search a directory tree for files that match the <code>allow</code> wildcard patterns.
             responses:
                 "200":
-                    description: List of discovered Edge Log Files. The <code>count</code> property is the total number of matching Edge Log Files, not the number returned in <code>items</code>. For a polling stream of the same payload, use <code>GET /edge/logs/streaming</code>.
+                    description: List of discovered Edge Log Files. Directories under <code>path</code> that the Edge Node is not permitted to read are omitted from the response, which still succeeds and reports the Edge Log Files it could discover. A <code>path</code> that resolves to neither a directory nor a regular file (for example, a FIFO or a socket) contains no Edge Log Files, so the response is an empty list. For a polling stream of the same payload, use <code>GET /edge/logs/streaming</code>. The <code>count</code> property is the total number of matching Edge Log Files, not the number returned in <code>items</code>.
                     content:
                         application/json:
                             schema:
@@ -325612,7 +325812,7 @@ paths:
                                 EdgeLogListV2ResponseExamplesAutoDiscovery:
                                     $ref: "#/components/examples/EdgeLogListV2ResponseExamplesAutoDiscovery"
                 "400":
-                    description: Query parameters failed validation.
+                    description: Query parameters failed validation, <code>path</code> expands to a blank value, or <code>path</code> cannot be searched because it resolves through a symbolic link cycle, passes through a component that is not a directory, or is rejected by the Edge host as an invalid path name.
                     content:
                         application/json:
                             schema:
@@ -325634,7 +325834,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to list Edge Log Files.
+                    description: The authenticated caller lacks permission to list Edge Log Files, or the Edge Node is not permitted to reach the directory named by <code>path</code>.
                     content:
                         application/json:
                             schema:
@@ -325642,12 +325842,21 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
-                "500":
-                    description: Unexpected server error.
+                "404":
+                    description: The directory named by <code>path</code> does not exist on the Edge host.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeLogsNotFoundResponseExamplesSearchPathNotFound:
+                                    $ref: "#/components/examples/EdgeLogsNotFoundResponseExamplesSearchPathNotFound"
+                "500":
+                    description: An unexpected server fault while discovering Edge Log Files on the Edge Node, such as a failure that is not attributable to the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
             parameters:
                 - name: allow
                   in: query
@@ -325707,7 +325916,7 @@ paths:
             description: Get a newline-delimited JSON (NDJSON) stream of the Edge Log Files discovered on the Edge Node, regardless of the <code>Accept</code> request header. Each line is one complete array snapshot of Edge Log Files, with no pagination envelope.
             responses:
                 "200":
-                    description: NDJSON stream of Edge Log File snapshots, one array per line.
+                    description: NDJSON stream of Edge Log File snapshots, one array per line. Directories under <code>path</code> that the Edge Node is not permitted to read are omitted from each snapshot, which is still streamed with the Edge Log Files it could discover. A <code>path</code> that resolves to neither a directory nor a regular file (for example, a FIFO or a socket) contains no Edge Log Files, so each snapshot is an empty array.
                     content:
                         application/x-ndjson:
                             schema:
@@ -325716,7 +325925,7 @@ paths:
                                 EdgeLogStreamResponseExamplesLogFileSnapshot:
                                     $ref: "#/components/examples/EdgeLogStreamResponseExamplesLogFileSnapshot"
                 "400":
-                    description: Query parameters failed validation.
+                    description: Query parameters failed validation, <code>path</code> expands to a blank value, or <code>path</code> cannot be searched because it resolves through a symbolic link cycle, passes through a component that is not a directory, or is rejected by the Edge host as an invalid path name.
                     content:
                         application/json:
                             schema:
@@ -325738,7 +325947,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to list Edge Log Files.
+                    description: The authenticated caller lacks permission to list Edge Log Files, or the Edge Node is not permitted to reach the directory named by <code>path</code>.
                     content:
                         application/json:
                             schema:
@@ -325746,12 +325955,21 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
-                "500":
-                    description: Unexpected server error.
+                "404":
+                    description: The directory named by <code>path</code> does not exist on the Edge host.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeLogsNotFoundResponseExamplesSearchPathNotFound:
+                                    $ref: "#/components/examples/EdgeLogsNotFoundResponseExamplesSearchPathNotFound"
+                "500":
+                    description: An unexpected server fault while discovering Edge Log Files on the Edge Node, such as a failure that is not attributable to the request. A fault that occurs after the stream has started ends the response instead, because the status is already sent.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
             parameters:
                 - name: allow
                   in: query
@@ -326150,6 +326368,201 @@ paths:
                       type: limit
                 outputs:
                     results: $.items
+    /a/{appId}/agents/{agentId}/workspaces/{workspaceId}/files:
+        get:
+            operationId: getAgentsWorkspacesFilesByAppIdAndAgentIdAndWorkspaceId
+            tags:
+                - apps
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+                - single
+            summary: List the files in an agent workspace
+            description: "List the files the specified agent workspace holds, each with its path relative to the workspace root and its size in bytes. While an agent session is working in the workspace, these are that session's files as they are right now, including files written since its last checkpoint; otherwise they are the files the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same list, whichever of them created the workspace.<br/><br/>The list covers only the files an agent session saves: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root are all absent.<br/><br/>This operation is not paginated and accepts no <code>limit</code> or <code>offset</code> parameter. One response carries every file the workspace holds, and that set is what bounds the result: it is the agent's own saved set, the same set a checkpoint holds, with the per-file size cap and the workspace's exclude settings already applied."
+            responses:
+                "200":
+                    description: The files the agent workspace holds.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/CountedListAgentWorkspaceFile"
+                            examples:
+                                ListAgentWorkspaceFilesV2ResponseExamplesAgentWorkspaceFiles:
+                                    $ref: "#/components/examples/ListAgentWorkspaceFilesV2ResponseExamplesAgentWorkspaceFiles"
+                                ListAgentWorkspaceFilesV2ResponseExamplesNoFiles:
+                                    $ref: "#/components/examples/ListAgentWorkspaceFilesV2ResponseExamplesNoFiles"
+                    headers:
+                        Cribl-Workspace-Source:
+                            required: true
+                            description: "Where the agent workspace files in this response came from: <code>live</code> for the files of the agent session currently working in the workspace, and <code>checkpoint</code> for the files its latest committed checkpoint holds."
+                            schema:
+                                type: string
+                                enum:
+                                    - live
+                                    - checkpoint
+                                x-speakeasy-unknown-values: allow
+                "400":
+                    description: No App context on the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed. The body is the plain-text string <code>Unauthorized</code>, not a JSON envelope, because the credential is rejected before any handler runs.
+                    content:
+                        text/plain:
+                            schema:
+                                type: string
+                "403":
+                    description: The caller is neither an interactive user session nor the App's own backend, or has no access to the App's agents.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "404":
+                    description: The App is not installed, it declares no such agent, or there is no such workspace of that agent.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "502":
+                    description: The agent session working in the workspace answered with a result this Leader will not pass through.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "503":
+                    description: Agent workspaces are unavailable on this Leader.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: appId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the App that owns the agent.
+                - name: agentId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent the workspace belongs to.
+                - name: workspaceId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent workspace to list the files of.
+    /a/{appId}/agents/{agentId}/workspaces/{workspaceId}/files/{path}:
+        get:
+            operationId: getAgentsWorkspacesFilesByAppIdAndAgentIdAndWorkspaceIdAndPath
+            tags:
+                - apps
+            x-cribl-internal: false
+            x-cribl-availability: both
+            x-cribl-api-context:
+                - leader
+                - single
+            summary: Read a file in an agent workspace
+            description: "Read the specified file of the specified agent workspace. While an agent session is working in the workspace, the response is that file's bytes on that session's disk right now, including a file written since its last checkpoint; otherwise it is the bytes the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same bytes, whichever of them created the workspace.<br/><br/>The body is returned as opaque bytes whatever the file contains, and the caller decides how to interpret it. Only the files an agent session saves can be read: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root all answer 404, exactly as a file that is not there does."
+            responses:
+                "200":
+                    description: The file's bytes.
+                    content:
+                        application/octet-stream:
+                            schema:
+                                type: string
+                    headers:
+                        Cribl-Workspace-Source:
+                            required: true
+                            description: "Where the agent workspace files in this response came from: <code>live</code> for the files of the agent session currently working in the workspace, and <code>checkpoint</code> for the files its latest committed checkpoint holds."
+                            schema:
+                                type: string
+                                enum:
+                                    - live
+                                    - checkpoint
+                                x-speakeasy-unknown-values: allow
+                "400":
+                    description: No App context on the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "401":
+                    description: Authentication failed. The body is the plain-text string <code>Unauthorized</code>, not a JSON envelope, because the credential is rejected before any handler runs.
+                    content:
+                        text/plain:
+                            schema:
+                                type: string
+                "403":
+                    description: The caller is neither an interactive user session nor the App's own backend, or has no access to the App's agents.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "404":
+                    description: The App is not installed, it declares no such agent, there is no such workspace of that agent, or the workspace holds no such readable file.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "500":
+                    description: Unexpected server error.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Error"
+                "502":
+                    description: The agent session working in the workspace answered with a result this Leader will not pass through.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                "503":
+                    description: Agent workspaces are unavailable on this Leader.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+            parameters:
+                - name: appId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the App that owns the agent.
+                - name: agentId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent the workspace belongs to.
+                - name: workspaceId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: The <code>id</code> of the agent workspace the file is in.
+                - name: path
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                  description: Path of the file to read, relative to the workspace root, as POSIX segments. Each segment must be percent-encoded individually.
+                  examples:
+                    nestedFile:
+                        summary: A nested file whose name holds a space
+                        value: src/my%20report.py
     /system/ai-gateway/client-keys:
         post:
             operationId: createSystemAiGatewayClientKeys
@@ -330419,8 +330832,8 @@ paths:
                 - leader
                 - node
                 - single
-            summary: Search the CLI
-            description: Get CLUI search results.
+            summary: Search the CLUI
+            description: "Get CLUI search results: links to resources such as Sources, Destinations, Routes, Pipelines, and Packs that match the <code>query</code>."
             responses:
                 "200":
                     description: List of CluiItem objects.
@@ -330432,11 +330845,14 @@ paths:
                                 CluiListResponseExamplesCluiList:
                                     $ref: "#/components/examples/CluiListResponseExamplesCluiList"
                 "400":
-                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    description: Invalid <code>query</code> or <code>groupId</code>, or <code>groupId</code> is missing in a Distributed deployment.
                     content:
                         application/json:
                             schema:
-                                $ref: "#/components/schemas/Error"
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiBadRequestResponseExamplesMissingGroupId:
+                                    $ref: "#/components/examples/CluiBadRequestResponseExamplesMissingGroupId"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -330456,19 +330872,60 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "404":
+                    description: The Worker Group or Edge Fleet specified in <code>groupId</code> does not exist.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiNotFoundResponseExamplesUnknownGroup:
+                                    $ref: "#/components/examples/CluiNotFoundResponseExamplesUnknownGroup"
+                "429":
+                    description: The Leader is too busy to start the Worker Group's configuration service (check Retry-After header).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiTooManyRequestsResponseExamplesConfigHelperBusy:
+                                    $ref: "#/components/examples/CluiTooManyRequestsResponseExamplesConfigHelperBusy"
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
                 "500":
                     description: Unexpected server error.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+                "503":
+                    description: The Worker Group's configuration service is not available yet. Retry later (check Retry-After header, when present).
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                CluiServiceUnavailableResponseExamplesConfigHelperStarting:
+                                    $ref: "#/components/examples/CluiServiceUnavailableResponseExamplesConfigHelperStarting"
+                    headers:
+                        retry-after:
+                            description: Number of seconds the client should wait before retrying the request
+                            schema:
+                                type: integer
+                                examples:
+                                    - 60
             parameters:
                 - name: query
                   in: query
                   required: true
                   schema:
                     type: string
-                  description: Search query
+                  description: Text to search for. Supports <code>*</code> wildcards.
                 - name: groupId
                   in: query
                   required: false
@@ -338984,7 +339441,7 @@ paths:
                 - leader
                 - node
                 - single
-            summary: Get git settings
+            summary: Get Git settings
             description: Get the current Git integration settings for the Cribl deployment.
             responses:
                 "200":
@@ -339033,7 +339490,7 @@ paths:
                 - leader
                 - node
                 - single
-            summary: Update git settings
+            summary: Update Git settings
             description: "Update the Git integration settings for the Cribl deployment.<br/><br/>Supports partial updates: omitted fields are left unchanged, and nested objects are merged recursively.<br/><br/>Set a field to <code>null</code> to remove it from the stored configuration."
             responses:
                 "200":
@@ -339048,7 +339505,14 @@ paths:
                                 UpdateGitSettingsResponseExamplesHttpsRemote:
                                     $ref: "#/components/examples/UpdateGitSettingsResponseExamplesHttpsRemote"
                 "400":
-                    description: Failed validation or malformed input, such as missing or invalid parameters.
+                    description: Failed validation or malformed input, such as missing or invalid parameters, or the license does not allow remote Git operations.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                UpdateGitSettingsBadRequestResponseExamplesManagedByEnvironment:
+                                    $ref: "#/components/examples/UpdateGitSettingsBadRequestResponseExamplesManagedByEnvironment"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -339068,6 +339532,15 @@ paths:
                         text/plain:
                             schema:
                                 type: string
+                "409":
+                    description: Request conflicts with current resource state — Global Secret folders exist and must be removed before GitOps can be enabled.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders:
+                                    $ref: "#/components/examples/GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -339516,7 +339989,16 @@ paths:
                                 UpdateGitOpsResponseExamplesNoChange:
                                     $ref: "#/components/examples/UpdateGitOpsResponseExamplesNoChange"
                 "400":
-                    description: Failed validation or malformed input, such as a missing or invalid <code>gitOps</code> value.
+                    description: Failed validation or malformed input, such as a missing or invalid <code>gitOps</code> value, or the license does not allow remote Git operations.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                UpdateGitOpsBadRequestResponseExamplesV2MissingGitOps:
+                                    $ref: "#/components/examples/UpdateGitOpsBadRequestResponseExamplesV2MissingGitOps"
+                                UpdateGitOpsBadRequestResponseExamplesV2UnsupportedGitOps:
+                                    $ref: "#/components/examples/UpdateGitOpsBadRequestResponseExamplesV2UnsupportedGitOps"
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -339538,12 +340020,28 @@ paths:
                                 type: string
                 "409":
                     description: Request conflicts with current resource state — Global Secret folders exist and must be removed before GitOps can be enabled.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders:
+                                    $ref: "#/components/examples/GitOpsGlobalSecretsConflictResponseExamplesGlobalSecretFolders"
                 "500":
-                    description: Unexpected server error — Git versioning is not available for this deployment.
+                    description: Unexpected server error.
                     content:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Error"
+                "503":
+                    description: Git versioning is not available for this deployment.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                UpdateGitOpsUnavailableResponseExamplesGitUnavailable:
+                                    $ref: "#/components/examples/UpdateGitOpsUnavailableResponseExamplesGitUnavailable"
             requestBody:
                 description: GitOpsUpdateRequest object.
                 required: true
@@ -340679,7 +341177,7 @@ paths:
                 - leader
                 - single
             summary: Look up Cribl REST API operations
-            description: "Returns the Cribl REST API as this Leader answers it, read from the OpenAPI document the Leader ships. Every path comes back callable: below <code>/api/v1</code>, with its mount applied, so a Search operation reads <code>/m/default_search/search/jobs</code> rather than <code>/search/jobs</code>. One lookup per call: with no parameter, the tags and how many operations each holds; with <code>query</code>, the operations matching it; with <code>path</code>, one operation and everything it takes."
+            description: "Returns the Cribl REST API as this Leader answers it, read from the OpenAPI document the Leader ships. Every path comes back callable: below <code>/api/v1</code>, with its mount applied, so a Search operation reads <code>/m/default_search/search/jobs</code> rather than <code>/search/jobs</code>. One lookup per call: with no parameter, the tags, how many operations each holds and a few of its paths; with <code>tag</code>, every operation of one tag; with <code>query</code>, the operations matching it; with <code>path</code>, one operation, everything it takes and the schema of what it answers."
             responses:
                 "200":
                     description: The requested RestLookupResponse object.
@@ -340690,6 +341188,8 @@ paths:
                             examples:
                                 RestApiLookupResponseExamplesTags:
                                     $ref: "#/components/examples/RestApiLookupResponseExamplesTags"
+                                RestApiLookupResponseExamplesTag:
+                                    $ref: "#/components/examples/RestApiLookupResponseExamplesTag"
                                 RestApiLookupResponseExamplesMatches:
                                     $ref: "#/components/examples/RestApiLookupResponseExamplesMatches"
                                 RestApiLookupResponseExamplesOperation:
@@ -340738,12 +341238,18 @@ paths:
                             schema:
                                 $ref: "#/components/schemas/RestApiJsonError"
             parameters:
+                - name: tag
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                  description: A tag, as the tag list names it, case-insensitively. Answers every operation of the tag, the plainest route first; use <code>method</code> to match a method. Ignored when <code>path</code> is set.
                 - name: query
                   in: query
                   required: false
                   schema:
                     type: string
-                  description: Words to match, separated by spaces or commas. An operation matches when its path, summary or tags hold every word, case-insensitively; use <code>method</code> to match a method. Ignored when <code>path</code> is set.
+                  description: "Words to match, separated by spaces or commas; a plural also matches its singular. Operations holding every word in their path, summary or tags, case-insensitively, come back best first: a word in a tag of its own or in the path counts most. When none holds every word, those holding any do, with a <code>note</code> and, in <code>ignored</code>, the words no operation holds. Use <code>method</code> to match a method. Ignored when <code>path</code> or <code>tag</code> is set."
                 - name: path
                   in: query
                   required: false
@@ -351021,11 +351527,11 @@ paths:
             x-cribl-availability: cloud
             x-cribl-api-context:
                 - searchGroup
-            summary: List metrics for all search jobs (Cribl.Cloud only)
-            description: Get a list of performance and execution metrics for all search jobs (Cribl.Cloud only).
+            summary: List metrics for search jobs (Cribl.Cloud only)
+            description: Get a list of performance and execution metrics for the search jobs the caller can read (Cribl.Cloud only).
             responses:
                 "200":
-                    description: Metrics objects returned in a paginated response envelope with <code>items</code>, <code>count</code> (the total number of metrics objects across all pages), <code>offset</code>, and <code>limit</code>.
+                    description: Metrics objects returned in a paginated response envelope with <code>items</code>, <code>count</code> (the total number of readable search jobs across all pages, including jobs that have no metrics file yet, which are omitted from <code>items</code>), <code>offset</code>, and <code>limit</code>.
                     content:
                         application/json:
                             schema:
