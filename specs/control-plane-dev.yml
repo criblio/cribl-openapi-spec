@@ -17,7 +17,7 @@ info:
     - Host (Worker or Edge Node) context: /api/v1/w/{nodeId}
 
     - Search context: /api/v1/m/default_search
-  version: 4.22.0-alpha.1796684905403-900d7abc
+  version: 27.1.1-alpha.1796771354761-6eb5980d
   contact:
     name: Support
     url: https://portal.support.cribl.io
@@ -85043,7 +85043,7 @@ components:
             defaults to <code>false</code> for on-prem groups.
         configVersion:
           type: string
-          description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: Do not change the value of <code>configVersion</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
+          description: "Commit hash of the deployed configuration version for the Worker Group, Outpost Group, or Edge Fleet. Automatically populated and returned in responses.<br/><br/> **Warning**: <code>configVersion</code> is read-only and managed by Cribl. Only <code>POST /products/{product}/groups/{id}/deploy</code> sets it. Leave <code>configVersion</code> out of a PATCH request body, or send the value that <code>GET /products/{product}/groups/{id}</code> returns; Cribl keeps the deployed value either way."
         deployingWorkerCount:
           type: integer
           description: "Number of Workers or Nodes that are currently deploying the latest configuration version.<br/><br/> **Warning**: Do not change the value of <code>deployingWorkerCount</code> in the body of PATCH requests. The PATCH request body must include the value as it appears in the <code>GET /products/{product}/groups/{id}</code> response."
@@ -85092,6 +85092,11 @@ components:
           description: Maximum duration a Worker or Node can remain disconnected before
             the Leader removes it. The value is a numeral with units, such as
             <code>8h</code>, <code>5d</code>, <code>1w</code>.
+        metricsSpreadEnabled:
+          type: boolean
+          description: When <code>false</code>, disables deterministic staggering of
+            closed 60s metric bucket sends on Stream Worker Nodes in this group.
+            Defaults to <code>true</code>.
         name:
           type: string
           description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -85239,6 +85244,11 @@ components:
           description: Maximum duration a Worker or Node can remain disconnected before
             the Leader removes it. The value is a numeral with units, such as
             <code>8h</code>, <code>5d</code>, <code>1w</code>.
+        metricsSpreadEnabled:
+          type: boolean
+          description: When <code>false</code>, disables deterministic staggering of
+            closed 60s metric bucket sends on Stream Worker Nodes in this group.
+            Defaults to <code>true</code>.
         name:
           type: string
           description: Name of the Worker Group, Outpost Group, or Edge Fleet.
@@ -86040,6 +86050,10 @@ components:
               type: integer
               description: Planned delay (ms) applied by a persistent Stream worker before
                 sending closed 60s metric buckets, or 0 when disabled.
+            metricsSpreadEnabled:
+              type: boolean
+              description: Whether closed-bucket metrics spread is currently enabled on this
+                Stream worker.
             policyRev:
               type: string
               description: Current policies revision string.
@@ -102459,7 +102473,6 @@ components:
         onPrem: false
         estimatedIngestRate: 4096
         provisioned: true
-        configVersion: abc1234
         workerCount: 3
         incompatibleWorkerCount: 0
         deployingWorkerCount: 0
@@ -102477,7 +102490,6 @@ components:
         workerRemoteAccess: true
         type: stream
         onPrem: true
-        configVersion: abc1234
         workerCount: 5
         incompatibleWorkerCount: 0
         deployingWorkerCount: 0
@@ -109598,7 +109610,7 @@ paths:
       x-cribl-api-context:
         - leader
       summary: Update a Worker Group, Outpost Group, or Edge Fleet
-      description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>Provide a complete representation of the Group or Fleet that you want to update in the request body. This endpoint does not support partial updates. Cribl removes any omitted fields when updating the Group or Fleet.<br/><br/>Confirm that the configuration in your request body is correct before sending the request. If the configuration is incorrect, the updated Group or Fleet might not function as expected.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request."
+      description: "Update the specified Worker Group, Outpost Group, or Edge Fleet.<br/><br/>Provide a complete representation of the Group or Fleet that you want to update in the request body. This endpoint does not support partial updates. Cribl removes any omitted fields when updating the Group or Fleet.<br/><br/>Confirm that the configuration in your request body is correct before sending the request. If the configuration is incorrect, the updated Group or Fleet might not function as expected.<br/><br/>**Warning**: The following parameters are read-only and managed by Cribl. Do not change their values in a PATCH request.<br/> - <code>configVersion</code><br/> - <code>deployingWorkerCount</code><br/> - <code>ephemeralCount</code><br/> - <code>incompatibleWorkerCount</code><br/> - <code>workerCount</code><br/> - <code>lookupDeployments</code><br/><br/>Cribl sets <code>configVersion</code> only when you deploy a commit with <code>POST /products/{product}/groups/{id}/deploy</code>, and keeps the deployed value when a request body leaves <code>configVersion</code> out.<br/><br/>On Cribl.Cloud, a changed <code>size</code> is applied in Cribl.Cloud, which starts infrastructure provisioning, before the Group is saved. A Group with a <code>size</code> carries no <code>estimatedIngestRate</code>: when the request includes both, <code>size</code> is kept and the rate is dropped. To switch the Group to an <code>estimatedIngestRate</code>, leave <code>size</code> out of the request."
       responses:
         "200":
           description: The updated ConfigGroup object in a single-item list.
@@ -109611,8 +109623,14 @@ paths:
                   $ref: "#/components/examples/GroupUpdateResponseExamplesWorkerGroup"
         "400":
           description: Failed validation or malformed input — Invalid update payload,
-            including read-only field mutations or invalid cloud/on-prem
-            configuration.
+            including a <code>configVersion</code> that does not identify the
+            deployed configuration version, other read-only field mutations, or
+            invalid cloud/on-prem configuration. Leave
+            <code>configVersion</code> out of the request body, or send the
+            value that <code>GET /products/{product}/groups/{id}</code> returns;
+            Cribl also accepts a leading portion of that value when the deployed
+            version is a single commit hash. To change the deployed version, use
+            <code>POST /products/{product}/groups/{id}/deploy</code>.
         "401":
           description: Authentication failed (missing or invalid credentials or Bearer
             token).
