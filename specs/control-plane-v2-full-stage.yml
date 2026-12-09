@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 4.21.2-alpha.1796771647137-4e54dab9
+    version: 4.21.2-alpha.1796857870789-3a9b916a
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -76999,6 +76999,7 @@ components:
                         - command
                         - dashboard
                         - datatypePreview
+                        - internal
                         - metrics
                         - notebook
                         - scheduled
@@ -77233,6 +77234,11 @@ components:
                     additionalProperties:
                         type: number
                     description: Per-provider usage counts for the job.
+                views:
+                    type: object
+                    additionalProperties:
+                        type: integer
+                    description: Per-Dataset-View usage counts for the job.
             title: SearchJobMetadata
         MetricResultPersistence:
             type: string
@@ -78211,12 +78217,13 @@ components:
                         - command
                         - dashboard
                         - datatypePreview
+                        - internal
                         - metrics
                         - notebook
                         - scheduled
                         - standard
                         - systemInsights
-                    description: Discriminator for specialized job modes (for example datatype preview); omit for standard interactive searches.
+                    description: Discriminator for specialized job modes (for example datatype preview); omit for standard interactive searches. The <code>internal</code> value identifies platform-initiated work and is returned only when an administrator retrieves an internal job by ID.
                     x-speakeasy-unknown-values: allow
                 usageGroupId:
                     type: string
@@ -78314,6 +78321,7 @@ components:
                 - systemInsights
                 - agentic
                 - metrics
+                - internal
             title: SearchJobType
             x-speakeasy-unknown-values: allow
         PaginatedSearchJob:
@@ -82804,48 +82812,41 @@ components:
                 - secretStoreId
             description: Request body for creating a secret folder.
             title: SecretFolderCreate
-        GlobalSecretGroupType:
-            type: string
-            enum:
-                - stream
-                - edge
-                - search
-            title: GlobalSecretGroupType
-            x-speakeasy-unknown-values: allow
-        DuplicateSecretGroupUsage:
+        DuplicateSecretProductUsage:
             type: object
             properties:
-                groupId:
-                    type: string
-                    description: Identifier of the group or Fleet that references the secret.
-                groupType:
-                    $ref: "#/components/schemas/GlobalSecretGroupType"
-                    description: Product that owns the group or Fleet.
+                productContext:
+                    $ref: "#/components/schemas/GlobalSecretProductContext"
+                    description: Product context whose configurations hold the references. A Worker Group, Edge Fleet, or Search group carries its <code>id</code>.
+                    examples:
+                        - product: stream
+                          id: payments-prod
+                        - product: edge
+                          id: fleet-prod
                 referenceCount:
                     type: integer
-                    description: Number of references to the secret in this group or Fleet.
+                    description: Number of references to the secret in this product context.
             required:
-                - groupId
-                - groupType
+                - productContext
                 - referenceCount
-            title: DuplicateSecretGroupUsage
+            title: DuplicateSecretProductUsage
         DuplicateSecret:
             type: object
             properties:
                 folderId:
                     type: string
                     description: Identifier of the folder that contains the secret.
-                referencedByGroups:
+                referencedByProducts:
                     type: array
                     items:
-                        $ref: "#/components/schemas/DuplicateSecretGroupUsage"
-                    description: Groups and Fleets that reference the secret.
+                        $ref: "#/components/schemas/DuplicateSecretProductUsage"
+                    description: Product contexts that reference the secret, one entry per context. Empty when no Stream, Edge, or Search references were found.
                 secretId:
                     type: string
                     description: Identifier of the secret within its folder.
             required:
                 - folderId
-                - referencedByGroups
+                - referencedByProducts
                 - secretId
             title: DuplicateSecret
         DuplicateGroup:
@@ -84989,9 +84990,6 @@ components:
                     items:
                         type: string
                     description: Accelerated fields for the Dataset. Data is partitioned by these fields in storage to improve query performance.
-                allowRecordErasure:
-                    type: boolean
-                    description: If <code>true</code>, the Dataset is opted in to Lake Record Erasure. Off by default; only settable when the <code>feature-lake-record-erasure</code> flag is enabled.
                 bucketName:
                     type: string
                     description: Name of the legacy Cribl Lake bucket that backs the Dataset. Mutually exclusive with <code>storageLocationId</code>.
@@ -85141,9 +85139,6 @@ components:
                     items:
                         type: string
                     description: Accelerated fields for the Dataset. Data is partitioned by these fields in storage to improve query performance.
-                allowRecordErasure:
-                    type: boolean
-                    description: If <code>true</code>, the Dataset is opted in to Lake Record Erasure. Off by default; only settable when the <code>feature-lake-record-erasure</code> flag is enabled.
                 bucketName:
                     type: string
                     description: Name of the legacy Cribl Lake bucket that backs the Dataset. Mutually exclusive with <code>storageLocationId</code>.
@@ -110394,6 +110389,7 @@ components:
                                                 - command
                                                 - dashboard
                                                 - datatypePreview
+                                                - internal
                                                 - metrics
                                                 - notebook
                                                 - scheduled
@@ -231400,6 +231396,7 @@ components:
                             - command
                             - dashboard
                             - datatypePreview
+                            - internal
                             - metrics
                             - notebook
                             - scheduled
@@ -234111,11 +234108,6 @@ components:
                         - type: array
                           items:
                             type: string
-                        - type: "null"
-                allowRecordErasure:
-                    description: If <code>true</code>, the Dataset is opted in to Lake Record Erasure. Off by default; only settable when the <code>feature-lake-record-erasure</code> flag is enabled.
-                    anyOf:
-                        - type: boolean
                         - type: "null"
                 bucketName:
                     description: Name of the legacy Cribl Lake bucket that backs the Dataset. Mutually exclusive with <code>storageLocationId</code>.
@@ -256620,13 +256612,22 @@ components:
                       secrets:
                         - folderId: payments
                           secretId: database-login
-                          referencedByGroups:
-                            - groupId: payments-prod
-                              groupType: stream
+                          referencedByProducts:
+                            - productContext:
+                                product: stream
+                                id: payments-prod
                               referenceCount: 2
+                            - productContext:
+                                product: edge
+                                id: payments-edge
+                              referenceCount: 1
+                            - productContext:
+                                product: search
+                                id: default_search
+                              referenceCount: 1
                         - folderId: archive
                           secretId: database-login-copy
-                          referencedByGroups: []
+                          referencedByProducts: []
         SecretFolderListResponseExamplesSecretFolderList:
             summary: List all secret folders
             description: Example response for listing all configured secret folders.
@@ -259429,6 +259430,12 @@ components:
                 metrics: {}
                 info:
                     timeWindowSeconds: 60
+        EdgeMetricsQueryNotFoundResponseExamplessourceNotCollected:
+            summary: Return a not found error for an uncollected metrics source
+            description: Example response for querying a metrics Source that the Edge Node does not collect, such as requesting Windows metrics from a Linux Edge Node.
+            value:
+                status: error
+                message: No persisted metrics for source 'windows' on this Edge Node. The Source is not configured, or it has no metrics persistence configuration. Enable metrics persistence on the Source, then query again.
         EdgeMetricsQueryExamplesqueryBySource:
             summary: Query Edge metrics by source
             description: Example request body for querying Edge system metrics with a time window aggregation split by host.
@@ -300424,7 +300431,7 @@ paths:
                             schema:
                                 type: string
                 "400":
-                    description: Failed validation or malformed input — Invalid query or request validation failure.
+                    description: Failed validation or malformed input — Invalid query, request validation failure, or a reserved job type that only Cribl platform components can assign.
                     content:
                         application/json:
                             schema:
@@ -300558,7 +300565,7 @@ paths:
                   required: false
                   schema:
                     $ref: "#/components/schemas/SearchJobType"
-                  description: Filter by job type.
+                  description: Filter by job type. Reserved platform-internal jobs are never returned, whatever <code>type</code> is requested.
                 - name: sortExp
                   in: query
                   required: false
@@ -300698,7 +300705,7 @@ paths:
             x-cribl-api-context:
                 - searchGroup
             summary: Get a search job (Cribl.Cloud only)
-            description: Get the specified search job (Cribl.Cloud only).
+            description: Get the specified search job (Cribl.Cloud only). Platform-internal jobs can be retrieved by ID by administrators for troubleshooting, but are not returned by list endpoints.
             responses:
                 "200":
                     description: The requested search job
@@ -300723,7 +300730,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The authenticated caller lacks permission to read the search job.
+                    description: The authenticated caller lacks permission to read the search job. Platform-internal jobs can only be read by administrators.
                     content:
                         application/json:
                             schema:
@@ -306196,6 +306203,8 @@ paths:
                     description: Not authorized or licensed to perform this action.
                 "404":
                     description: The requested resource does not exist — Certificate not found
+                "409":
+                    description: Request conflicts with current resource state — on a Leader with Global Secrets, a secret store names the Certificate
                 "500":
                     description: Unexpected server error.
                     content:
@@ -312562,7 +312571,7 @@ paths:
             x-cribl-api-context:
                 - leader
             summary: Discover duplicate global secrets
-            description: Returns all groups of 2+ workspace secrets sharing a type and last-known content, with group reference counts but no values or hashes. Each secret appears at most once, bounding results by the workspace's secret inventory; no pagination or fixed cap. Verify current values still match before changing references.
+            description: Returns all groups of 2+ workspace secrets sharing a type and last-known content, with per-product reference counts in <code>referencedByProducts</code> but no values or hashes. Each secret appears at most once, bounding results by the workspace's secret inventory; no pagination or fixed cap. Verify current values still match before changing references.
             responses:
                 "200":
                     description: Duplicate groups and their members. Returns an empty array of groups if no duplicates are found.
@@ -313696,6 +313705,8 @@ paths:
                             description: The canonical URL of the newly created resource. This operation does not return it for every request, so clients must tolerate its absence.
                             schema:
                                 type: string
+                "400":
+                    description: Failed validation or malformed input — for example, the requested user <code>id</code> is <code>system</code>, in any letter case or with surrounding whitespace, which is reserved for internal use.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -313994,7 +314005,7 @@ paths:
                 - node
                 - single
             summary: Update user profile information
-            description: Update the profile information for the specified user, not including assigned Roles. To change the assigned Roles for the user, use <code>PATCH /system/users/{id}</code>.<br/><br/>Provide a complete representation of the user that you want to update in the request body. This endpoint does not support partial updates. Cribl removes any omitted fields when updating the user.<br/><br/>Confirm that the configuration in your request body is correct before sending the request. If the configuration is incorrect, the updated user might not function as expected.
+            description: Update the profile information for the specified user, not including assigned Roles or Workspace Roles. To change the assigned Roles or Workspace Roles for the user, use <code>PATCH /system/users/{id}</code>.<br/><br/>Provide a complete representation of the user that you want to update in the request body. This endpoint does not support partial updates. Cribl removes any omitted fields when updating the user.<br/><br/>Confirm that the configuration in your request body is correct before sending the request. If the configuration is incorrect, the updated user might not function as expected.
             responses:
                 "200":
                     description: The updated UserInfoResponse object.
@@ -314005,6 +314016,8 @@ paths:
                             examples:
                                 UpdateUserInfoResponseExamplesUpdatedUserInfo:
                                     $ref: "#/components/examples/UpdateUserInfoResponseExamplesUpdatedUserInfo"
+                "400":
+                    description: Failed validation or malformed input — for example, the request body contains <code>roles</code> or <code>workspaceRoles</code>, which this endpoint does not accept, or <code>currentPassword</code> does not match the account's current password.
                 "401":
                     description: Authentication failed (missing or invalid credentials or Bearer token).
                     content:
@@ -316234,7 +316247,7 @@ paths:
                   schema:
                     type: string
                   description: The <code>id</code> of the Dashboard Collection to update.
-    /search/views:
+    /search/dataset/views:
         post:
             operationId: createDatasetView
             tags:
@@ -316381,7 +316394,7 @@ paths:
                       type: limit
                 outputs:
                     results: $.items
-    /search/views/{id}:
+    /search/dataset/views/{id}:
         delete:
             operationId: deleteDatasetViewById
             tags:
@@ -324603,7 +324616,7 @@ paths:
             description: Get a list of all Collectors.
             responses:
                 "200":
-                    description: List of EdgeSourceCollectorInfo objects.
+                    description: List of Collectors grouped by Source, with one entry per supported Source. <code>system_state</code> is the only supported Source, so the list is bounded and the response is not paginated.
                     content:
                         application/json:
                             schema:
@@ -325029,6 +325042,15 @@ paths:
                             examples:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
+                "404":
+                    description: The requested metrics Source is not configured on the Edge Node, or it has no metrics persistence configuration.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RestApiJsonError"
+                            examples:
+                                EdgeMetricsQueryNotFoundResponseExamplessourceNotCollected:
+                                    $ref: "#/components/examples/EdgeMetricsQueryNotFoundResponseExamplessourceNotCollected"
                 "500":
                     description: Unexpected server error.
                     content:
@@ -325261,7 +325283,7 @@ paths:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
                 "404":
-                    description: The Kubernetes API reported that the Pod, namespace, or container was not found.
+                    description: The Kubernetes API reported that the Pod, namespace, or container was not found, or this Edge Node is not running on Kubernetes.
                     content:
                         application/json:
                             schema:
@@ -325330,7 +325352,7 @@ paths:
                                 EdgeForbiddenResponseExamplesForbidden:
                                     $ref: "#/components/examples/EdgeForbiddenResponseExamplesForbidden"
                 "404":
-                    description: The Kubernetes API reported that the requested resource was not found.
+                    description: The Kubernetes API reported that the requested resource was not found, or this Edge Node is not running on Kubernetes.
                     content:
                         application/json:
                             schema:
@@ -326379,7 +326401,7 @@ paths:
                 - leader
                 - single
             summary: List the files in an agent workspace
-            description: "List the files the specified agent workspace holds, each with its path relative to the workspace root and its size in bytes. While an agent session is working in the workspace, these are that session's files as they are right now, including files written since its last checkpoint; otherwise they are the files the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same list, whichever of them created the workspace.<br/><br/>The list covers only the files an agent session saves: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root are all absent.<br/><br/>This operation is not paginated and accepts no <code>limit</code> or <code>offset</code> parameter. One response carries every file the workspace holds, and that set is what bounds the result: it is the agent's own saved set, the same set a checkpoint holds, with the per-file size cap and the workspace's exclude settings already applied."
+            description: "List the files the specified agent workspace holds, each with its path relative to the workspace root and its size in bytes. While an agent session is working in the workspace, these are that session's files as they are right now, including files written since its last checkpoint; otherwise they are the files the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same list, whichever of them created the workspace, unless the agent declares <code>workspace.access: creator</code>, in which case only its creator and the App's own backend can.<br/><br/>The list covers only the files an agent session saves: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root are all absent.<br/><br/>This operation is not paginated and accepts no <code>limit</code> or <code>offset</code> parameter. One response carries every file the workspace holds, and that set is what bounds the result: it is the agent's own saved set, the same set a checkpoint holds, with the per-file size cap and the workspace's exclude settings already applied."
             responses:
                 "200":
                     description: The files the agent workspace holds.
@@ -326474,7 +326496,7 @@ paths:
                 - leader
                 - single
             summary: Read a file in an agent workspace
-            description: "Read the specified file of the specified agent workspace. While an agent session is working in the workspace, the response is that file's bytes on that session's disk right now, including a file written since its last checkpoint; otherwise it is the bytes the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same bytes, whichever of them created the workspace.<br/><br/>The body is returned as opaque bytes whatever the file contains, and the caller decides how to interpret it. Only the files an agent session saves can be read: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root all answer 404, exactly as a file that is not there does."
+            description: "Read the specified file of the specified agent workspace. While an agent session is working in the workspace, the response is that file's bytes on that session's disk right now, including a file written since its last checkpoint; otherwise it is the bytes the workspace's latest committed checkpoint holds. The <code>Cribl-Workspace-Source</code> response header says which of the two answered. Every user of the App and the App's own backend read the same bytes, whichever of them created the workspace, unless the agent declares <code>workspace.access: creator</code>, in which case only its creator and the App's own backend can.<br/><br/>The body is returned as opaque bytes whatever the file contains, and the caller decides how to interpret it. Only the files an agent session saves can be read: a path the agent's workspace settings exclude, a file over the per-file size cap, a symbolic link and anything outside the workspace root all answer 404, exactly as a file that is not there does."
             responses:
                 "200":
                     description: The file's bytes.
@@ -332850,7 +332872,7 @@ paths:
                 "204":
                     description: Invite accepted successfully.
                 "400":
-                    description: Invalid request body, the password does not meet the identity provider's password requirements, the identity provider is not configured, or the invite is expired, revoked, or already accepted.
+                    description: Invalid request body, the password does not meet the identity provider's password requirements, the identity provider is not configured, the invite is expired, revoked, or already accepted, or the invite's owner user id is <code>system</code>, in any letter case or with surrounding whitespace, which is reserved for internal use.
                 "401":
                     description: Missing or invalid invite verifier.
                     content:
