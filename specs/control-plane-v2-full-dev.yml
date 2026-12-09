@@ -15,7 +15,7 @@ info:
         - Host (Worker or Edge Node) context: /api/v2/w/{nodeId}
 
         - Search context: /api/v2/m/default_search
-    version: 27.1.1-alpha.1796771537912-6eb5980d
+    version: 27.1.1-alpha.1796857753995-3c2224ab
     contact:
         name: Support
         url: https://portal.support.cribl.io
@@ -90705,6 +90705,12 @@ components:
                                 explorers:
                                     type: number
                                     description: Number of Explorers that reference the metric.
+                                external:
+                                    type: number
+                                    description: Number of distinct callers through the Prometheus-compatible API, such as Grafana, that reference the metric.
+                                internal:
+                                    type: number
+                                    description: Number of distinct internal system jobs that reference the metric.
                                 investigations:
                                     type: number
                                     description: Number of investigations that reference the metric.
@@ -90721,6 +90727,8 @@ components:
                                 - adhoc
                                 - dashboards
                                 - explorers
+                                - external
+                                - internal
                                 - investigations
                                 - monitors
                                 - notebooks
@@ -113915,9 +113923,12 @@ components:
                     description: Maximum number of metric series to preserve per query row before returning a bounded-result warning.
                     examples:
                         - 25
+                metricsQuerySource:
+                    $ref: "#/components/schemas/MetricsQuerySourceOptionsMetricPanelEphemeralRunRequest"
+                    description: Product surface that initiated the query, recorded in the metrics query audit. One of <code>adhoc</code>, <code>search</code>, <code>notebook</code>, <code>investigation</code>, or <code>explorer</code>; any other value is rejected with a 400. Defaults to <code>adhoc</code>.
                 notebookId:
                     type: string
-                    description: Notebook identifier that owns a saved metric snapshot when <code>persistence</code> is <code>notebook</code>.
+                    description: Notebook identifier that owns a saved metric snapshot when <code>persistence</code> is <code>notebook</code>. When <code>metricsQuerySource</code> is <code>notebook</code>, the query audit records the run against this notebook, and the caller must be able to read it.
                     examples:
                         - notebook_customer_metrics
                 persistence:
@@ -113949,6 +113960,9 @@ components:
                     description: Maximum number of metric series to preserve per query row before returning a bounded-result warning.
                     examples:
                         - 25
+                metricsQuerySource:
+                    $ref: "#/components/schemas/MetricsQuerySourceOptionsMetricPanelEphemeralRunRequest"
+                    description: Product surface that initiated the query, recorded in the metrics query audit. One of <code>adhoc</code>, <code>search</code>, <code>notebook</code>, <code>investigation</code>, or <code>explorer</code>; any other value is rejected with a 400. Defaults to <code>adhoc</code>.
                 notebookId:
                     type: string
                     description: Notebook identifier that owns the saved metric snapshot.
@@ -113984,9 +113998,12 @@ components:
                     description: Maximum number of metric series to preserve per query row before returning a bounded-result warning.
                     examples:
                         - 25
+                metricsQuerySource:
+                    $ref: "#/components/schemas/MetricsQuerySourceOptionsMetricPanelEphemeralRunRequest"
+                    description: Product surface that initiated the query, recorded in the metrics query audit. One of <code>adhoc</code>, <code>search</code>, <code>notebook</code>, <code>investigation</code>, or <code>explorer</code>; any other value is rejected with a 400. Defaults to <code>adhoc</code>.
                 notebookId:
                     type: string
-                    description: Notebook identifier that owns a saved metric snapshot when <code>persistence</code> is <code>notebook</code>.
+                    description: Notebook identifier that owns a saved metric snapshot when <code>persistence</code> is <code>notebook</code>. When <code>metricsQuerySource</code> is <code>notebook</code>, the query audit records the run against this notebook, and the caller must be able to read it.
                     examples:
                         - notebook_customer_metrics
                 persistence:
@@ -248780,6 +248797,18 @@ components:
                 - type: object
                   additionalProperties: true
             description: Original event payload. Almost always the source line as a string; a structured object remains in the type for leftover dataset paths.
+        MetricsQuerySourceOptionsMetricPanelEphemeralRunRequest:
+            type: string
+            enum:
+                - adhoc
+                - explorer
+                - investigation
+                - notebook
+                - search
+            description: Product surface that initiated the query, recorded in the metrics query audit. One of <code>adhoc</code>, <code>search</code>, <code>notebook</code>, <code>investigation</code>, or <code>explorer</code>; any other value is rejected with a 400. Defaults to <code>adhoc</code>.
+            examples:
+                - notebook
+            x-speakeasy-unknown-values: allow
         FailureInfoTypeExecutorMetric:
             oneOf:
                 - $ref: "#/components/schemas/ExecutionFailure"
@@ -264082,6 +264111,8 @@ components:
                         searches: 2
                         investigations: 0
                         explorers: 1
+                        external: 1
+                        internal: 0
                     topCallers:
                         - kind: dashboard
                           id: dash-123
@@ -274545,6 +274576,7 @@ components:
             value:
                 persistence: notebook
                 notebookId: notebook_customer_metrics
+                metricsQuerySource: notebook
                 maxSeries: 25
                 maxRows: 5000
                 search:
@@ -274579,6 +274611,7 @@ components:
             value:
                 persistence: agentic
                 agenticSessionId: agentic_session_01j7example
+                metricsQuerySource: investigation
                 maxSeries: 10
                 maxRows: 1000
                 search:
@@ -339773,7 +339806,7 @@ paths:
                   required: false
                   schema:
                     type: string
-                  description: The time-to-live (in seconds) of the token being invalidated. When omitted, the TTL is derived from the current request's token.
+                  description: The time-to-live (in seconds) of the token being invalidated. When omitted, the TTL is derived from the current request's token, or from <code>api.authTokenTTL</code> for a Personal Access Token.
     /auth/slo/callback:
         post:
             operationId: createAuthSloCallback
@@ -366937,7 +366970,7 @@ paths:
                                         status: error
                                         message: Authentication failed (missing or invalid credentials or Bearer token).
                 "403":
-                    description: The caller cannot update the target notebook for notebook persistence or read the customer metrics Dataset required to execute the query. Also returned when a concurrency limit for this kind of search is set to 0, in the caller's Usage Group or system-wide; the message names the limit an admin must raise.
+                    description: The caller cannot update the target notebook for notebook persistence, cannot read the notebook a <code>notebook</code> run names, or cannot read the customer metrics Dataset required to execute the query. Also returned when a concurrency limit for this kind of search is set to 0, in the caller's Usage Group or system-wide; the message names the limit an admin must raise.
                     content:
                         application/json:
                             schema:
